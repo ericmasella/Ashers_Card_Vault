@@ -1,0 +1,834 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Asher's Card Vault</title>
+<meta name="theme-color" content="#1d2b53">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="favicon.png">
+<meta name="apple-mobile-web-app-title" content="Card Vault">
+<meta name="description" content="Asher's Pokémon card collection, with prices checked twice a month.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Asher's Card Vault">
+<meta property="og:description" content="Asher's Pokémon card collection, with prices checked twice a month.">
+<meta property="og:url" content="https://ashermasella.com/">
+<meta property="og:image" content="https://ashermasella.com/share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://ashermasella.com/share.jpg"><link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  /* Layout: a binder-blue header band with the totals, then a photo grid of every card that expands in place. */
+  :root {
+    --bg: #f4f5f9; --panel: #ffffff; --ink: #141a2e; --muted: #5d6680; --line: #dfe2ec;
+    --band: #1d2b53; --band-ink: #ffffff; --band-muted: #b9c3e6; --accent: #ffcb05;
+    --up: #13804b; --down: #c0392b; --flat: #6b7280; --chip-on: #1d2b53; --chip-on-ink: #ffffff;
+    --font-display: "Bricolage Grotesque", "Avenir Next", system-ui, sans-serif;
+    --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0e1220; --panel: #171c2e; --ink: #eef0f7; --muted: #9aa3bd; --line: #2a3150;
+      --band: #121a36; --band-ink: #ffffff; --band-muted: #9fabd6; --accent: #ffcb05;
+      --up: #3ccf86; --down: #ff7a6b; --flat: #9aa3bd; --chip-on: #ffcb05; --chip-on-ink: #141a2e;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0e1220; --panel: #171c2e; --ink: #eef0f7; --muted: #9aa3bd; --line: #2a3150;
+    --band: #121a36; --band-ink: #ffffff; --band-muted: #9fabd6; --accent: #ffcb05;
+    --up: #3ccf86; --down: #ff7a6b; --flat: #9aa3bd; --chip-on: #ffcb05; --chip-on-ink: #141a2e;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 15px; line-height: 1.45; }
+  img { max-width: 100%; }
+  [hidden] { display: none !important; }
+  .wrap { max-width: 1100px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+
+  .band { background: var(--band); color: var(--band-ink); padding-top: env(safe-area-inset-top, 0px); }
+  .band .wrap { padding-block: 28px 26px; display: flex; flex-direction: column; gap: 18px; }
+  .kicker { margin: 0; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--accent); font-weight: 600; }
+  h1 { margin: 0; font-family: var(--font-display); font-weight: 700; font-size: clamp(30px, 8vw, 46px); line-height: 1.05; text-wrap: balance; }
+  .lede { margin: 0; color: var(--band-muted); max-width: 60ch; }
+  .lede b { color: var(--band-ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+  .tile { background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.12); border-radius: 12px; padding: 12px 14px; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .tile-label { font-size: 12px; color: var(--band-muted); }
+  .tile-value { font-family: var(--font-display); font-weight: 700; font-size: 26px; font-variant-numeric: tabular-nums; line-height: 1.15; }
+  .tile-sub { font-size: 12px; color: var(--band-muted); overflow-wrap: anywhere; }
+  .pos { color: #6ee7a8; } .neg { color: #ff9a8f; }
+
+  main .wrap { padding-block: 20px 40px; display: flex; flex-direction: column; gap: 14px; }
+  .controls { display: flex; flex-wrap: wrap; gap: 10px; }
+  .search { flex: 1 1 200px; min-width: 0; font: inherit; font-size: 16px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); }
+  .sort { font: inherit; font-size: 15px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip { font: inherit; font-size: 13px; padding: 7px 13px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); cursor: pointer; }
+  .chip.on { background: var(--chip-on); color: var(--chip-on-ink); border-color: var(--chip-on); }
+  .setbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px 8px 14px; font-size: 14px; }
+  .setbar b { font-weight: 600; }
+  .setbar button { font: inherit; font-size: 13px; margin-left: auto; padding: 5px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); cursor: pointer; }
+  .setlink { font: inherit; color: var(--ink); background: none; border: 0; padding: 0; text-align: left; cursor: pointer; text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: 2px; text-underline-offset: 3px; }
+  .setlink:hover { color: var(--muted); }
+  .echips { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  .echips::-webkit-scrollbar { display: none; }
+  .echip { flex: none; font: inherit; font-size: 13px; padding: 7px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); cursor: pointer; white-space: nowrap; }
+  .echip.on { background: var(--chip-on); color: var(--chip-on-ink); border-color: var(--chip-on); }
+  .echip .n { opacity: .65; margin-left: 4px; font-variant-numeric: tabular-nums; }
+  .cond-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .cond-edit { font: inherit; font-size: 12px; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); cursor: pointer; }
+  .cond-panel { grid-column: 1 / -1; margin-top: 8px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); display: flex; flex-direction: column; gap: 10px; }
+  .cond-panel p { margin: 0; font-size: 13px; color: var(--muted); }
+  .cond-options { display: flex; flex-wrap: wrap; gap: 6px; }
+  .cond-opt { font: inherit; font-size: 13px; padding: 7px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); cursor: pointer; }
+  .cond-opt.on { background: var(--chip-on); color: var(--chip-on-ink); border-color: var(--chip-on); }
+  .cond-line { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .cond-pass { font: inherit; font-size: 16px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); flex: 1 1 140px; min-width: 0; }
+  .cond-save { font: inherit; font-weight: 600; font-size: 14px; padding: 9px 16px; border-radius: 10px; border: 0; background: var(--accent); color: #141a2e; cursor: pointer; }
+  .cond-save[disabled] { opacity: .6; cursor: default; }
+  .cond-msg { font-size: 13px; min-height: 1.2em; }
+  .cond-msg.ok { color: var(--up); } .cond-msg.bad { color: var(--down); }
+  .setbar, .echips, .detail, .count { scroll-margin-top: calc(70px + env(safe-area-inset-top, 0px)); }
+  .count { margin: 0; font-size: 13px; color: var(--muted); }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+  .card { all: unset; box-sizing: border-box; cursor: pointer; position: relative; display: flex; flex-direction: column; gap: 6px; padding: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; min-width: 0; }
+  .card.open { border-color: var(--ink); }
+  .card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .photo { width: 100%; aspect-ratio: 5 / 7; object-fit: cover; border-radius: 8px; background: var(--line); display: block; }
+  .name { font-weight: 600; font-size: 14px; line-height: 1.25; overflow-wrap: anywhere; }
+  .meta { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+  .row { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; margin-top: auto; }
+  .price { font-family: var(--font-display); font-weight: 700; font-size: 19px; font-variant-numeric: tabular-nums; }
+  .pill { font-size: 12px; padding: 2px 7px; border-radius: 999px; border: 1px solid currentColor; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .up { color: var(--up); } .down { color: var(--down); } .flat { color: var(--flat); }
+  .qty { position: absolute; top: 14px; right: 14px; background: var(--accent); color: #141a2e; font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 999px; }
+  .skel { aspect-ratio: 5 / 8; border-radius: 14px; background: var(--line); opacity: .6; }
+  .msg { grid-column: 1 / -1; color: var(--muted); padding: 24px 0; }
+
+  .detail { grid-column: 1 / -1; background: var(--panel); border: 1px solid var(--ink); border-radius: 16px; padding: 18px; display: grid; grid-template-columns: minmax(0, 230px) minmax(0, 1fr); gap: 20px; position: relative; }
+  @media (max-width: 560px) { .detail { grid-template-columns: minmax(0, 1fr); } .detail .photo { max-width: 260px; margin: 0 auto; } }
+  .detail h2 { margin: 0 0 4px; font-family: var(--font-display); font-weight: 700; font-size: 24px; line-height: 1.15; padding-right: 64px; }
+  .facts { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 14px; margin: 12px 0 0; font-size: 14px; }
+  .facts dt { color: var(--muted); } .facts dd { margin: 0; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .note { font-size: 12px; color: var(--muted); margin: 10px 0 0; }
+  .close { position: absolute; top: 12px; right: 12px; font: inherit; font-size: 13px; padding: 5px 11px; border-radius: 999px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); cursor: pointer; }
+  .spark { margin-top: 14px; position: relative; }
+  .spark-title { margin: 0 0 4px; font-size: 12px; color: var(--muted); }
+  .spark svg { display: block; width: 100%; height: auto; overflow: visible; }
+  .spark text { fill: var(--muted); font-size: 11px; font-family: var(--font-body); }
+  .tip { position: absolute; pointer-events: none; background: var(--panel); color: var(--ink); border: 1px solid var(--line); box-shadow: 0 4px 14px rgba(0,0,0,.15); border-radius: 8px; padding: 4px 8px; font-size: 12px; white-space: nowrap; }
+  footer { color: var(--muted); font-size: 12px; }
+  @media (prefers-reduced-motion: no-preference) { .card { transition: transform .12s ease; } .card:active { transform: scale(.98); } }
+
+  /* Top nav: sticky bar with the two views. */
+  .topnav { position: sticky; top: 0; z-index: 20; background: var(--band); color: var(--band-ink); padding-top: env(safe-area-inset-top, 0px); border-bottom: 1px solid rgba(255,255,255,.1); }
+  .topnav .wrap { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-block: 10px; }
+  .brand { font-family: var(--font-display); font-weight: 700; font-size: 16px; color: var(--band-ink); text-decoration: none; white-space: nowrap; }
+  .tabs { display: flex; gap: 4px; background: rgba(255,255,255,.08); padding: 3px; border-radius: 999px; }
+  .tab { font: inherit; font-size: 14px; font-weight: 600; color: var(--band-muted); text-decoration: none; padding: 6px 14px; border-radius: 999px; }
+  .tab.on { background: var(--accent); color: #141a2e; }
+  .tab:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .band { padding-top: 0 !important; }
+
+  /* Charts view */
+  .charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 14px; }
+  .chart-card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 16px; min-width: 0; position: relative; }
+  .chart-card h2 { margin: 0; font-family: var(--font-display); font-weight: 700; font-size: 18px; line-height: 1.2; }
+  .chart-sub { margin: 4px 0 10px; font-size: 13px; color: var(--muted); }
+  .chart-sub b { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .chart { position: relative; min-height: 200px; }
+  .chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+  .chart text { fill: var(--muted); font-size: 11px; font-family: var(--font-body); font-variant-numeric: tabular-nums; }
+  .chart .grid-line { stroke: var(--line); }
+  .legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; color: var(--muted); margin-top: 8px; }
+  .legend i { display: inline-block; width: 14px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 6px; }
+  .charts-intro { margin: 0; color: var(--muted); max-width: 70ch; }
+  .charts-intro b { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .note-small { font-size: 12px; color: var(--muted); margin: 8px 0 0; }
+</style>
+</head>
+<body>
+<nav class="topnav" aria-label="Sections">
+  <div class="wrap">
+    <a class="brand" href="#cards">Card Vault</a>
+    <div class="tabs">
+      <a class="tab on" href="#cards" data-view="cards" aria-current="page">Cards</a>
+      <a class="tab" href="#charts" data-view="charts">Charts</a>
+    </div>
+  </div>
+</nav>
+<header class="band">
+  <div class="wrap">
+    <div>
+      <p class="kicker">Pokémon collection</p>
+      <h1>Asher's Card Vault</h1>
+    </div>
+    <p class="lede" id="lede">Loading the vault…</p>
+    <div class="tiles">
+      <div class="tile"><span class="tile-label">Worth now</span><span class="tile-value" id="t-now">—</span><span class="tile-sub" id="t-start">&nbsp;</span></div>
+      <div class="tile"><span class="tile-label">Change since cataloged</span><span class="tile-value" id="t-chg">—</span><span class="tile-sub" id="t-pct">&nbsp;</span></div>
+      <div class="tile"><span class="tile-label">Most valuable card</span><span class="tile-value" id="t-top">—</span><span class="tile-sub" id="t-top-name">&nbsp;</span></div>
+      <div class="tile"><span class="tile-label">Biggest gain</span><span class="tile-value" id="t-gain">—</span><span class="tile-sub" id="t-gain-name">&nbsp;</span></div>
+    </div>
+  </div>
+</header>
+
+<main>
+  <div class="wrap">
+   <section id="view-cards" style="display:flex;flex-direction:column;gap:14px">
+    <div class="controls">
+      <input class="search" id="search" type="search" placeholder="Search cards or sets" aria-label="Search cards or sets">
+      <select class="sort" id="sort" aria-label="Sort cards">
+        <option value="binder">Binder order</option>
+        <option value="value">Most valuable</option>
+        <option value="gain">Biggest gain</option>
+        <option value="drop">Biggest drop</option>
+        <option value="name">Name A to Z</option>
+        <option value="set">Set name A to Z</option>
+      </select>
+    </div>
+    <div class="chips" role="group" aria-label="Show">
+      <button class="chip on" type="button" data-f="all" aria-pressed="true">All cards</button>
+      <button class="chip" type="button" data-f="up" aria-pressed="false">Going up</button>
+      <button class="chip" type="button" data-f="down" aria-pressed="false">Going down</button>
+      <button class="chip" type="button" data-f="foreign" aria-pressed="false">Other languages</button>
+    </div>
+    <div class="echips" id="echips" role="group" aria-label="Energy type" hidden></div>
+    <div class="setbar" id="pickbar" hidden><span id="pickbar-text"></span><button type="button" id="pickbar-clear">Clear filter</button></div>
+    <div class="setbar" id="setbar" hidden><span>Showing the <b id="setbar-name"></b> set, in card number order</span><button type="button" id="setbar-clear">Show all sets</button></div>
+    <p class="count" id="count">&nbsp;</p>
+    <section class="grid" id="grid" aria-label="Cards" aria-live="polite">
+      <div class="skel"></div><div class="skel"></div><div class="skel"></div><div class="skel"></div>
+    </section>
+   </section>
+
+   <section id="view-charts" hidden style="display:flex;flex-direction:column;gap:14px">
+    <p class="charts-intro" id="charts-intro">Loading charts…</p>
+    <div class="charts">
+      <article class="chart-card" id="chart-value-card">
+        <h2>What the collection is worth</h2>
+        <p class="chart-sub" id="sub-value">&nbsp;</p>
+        <div class="chart" id="chart-value"></div>
+        <div class="legend"><span><i style="background:var(--accent)"></i>Worth on that date</span><span><i style="background:var(--muted)"></i>What those cards were worth when added</span></div>
+      </article>
+      <article class="chart-card" id="chart-gain-card">
+        <h2>Gain or loss since cataloged</h2>
+        <p class="chart-sub" id="sub-gain">&nbsp;</p>
+        <div class="chart" id="chart-gain"></div>
+        <p class="note-small">Only counts price changes. Adding new cards doesn't move this line.</p>
+      </article>
+      <article class="chart-card" id="chart-count-card">
+        <h2>Cards in the vault</h2>
+        <p class="chart-sub" id="sub-count">&nbsp;</p>
+        <div class="chart" id="chart-count"></div>
+      </article>
+      <article class="chart-card" id="chart-movers-card">
+        <h2>Biggest movers</h2>
+        <p class="chart-sub">Dollar change since each card was added, counting every copy.</p>
+        <div class="chart" id="chart-movers"></div>
+      </article>
+    </div>
+   </section>
+    <footer>Prices are Near Mint market prices, checked on the 1st and 15th of each month. Site version 11.</footer>
+  </div>
+</main>
+
+<script>
+(function () {
+  var SHEET = '1byMsFsNUrkBGQwuXfRSl6G1jSsZx4cwTaWSBVsp0N3E';
+  var state = { q: '', sort: 'binder', filter: 'all', open: null, set: null, energy: null, artist: null };
+  var cards = null, history = [], failed = false;
+
+  var money = function (v) { return '$' + Math.abs(v || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
+  var signedMoney = function (v) { return (v > 0.004 ? '+' : v < -0.004 ? '−' : '') + money(v); };
+  var signedPct = function (v) { return (v > 0.04 ? '+' : v < -0.04 ? '−' : '') + Math.abs(v || 0).toFixed(1) + '%'; };
+  var tone = function (v) { return v > 0.004 ? 'up' : v < -0.004 ? 'down' : 'flat'; };
+  var num = function (cell) {
+    if (!cell) return null;
+    if (typeof cell.v === 'number') return cell.v;
+    var t = String(cell.f != null ? cell.f : cell.v == null ? '' : cell.v).replace(/[$,%\s]/g, '');
+    var n = Number(t); return t !== '' && isFinite(n) ? n : null;
+  };
+  var txt = function (cell) { return !cell ? '' : cell.f != null ? String(cell.f) : cell.v == null ? '' : String(cell.v); };
+  var el = function (tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+
+  // Energy types, in the order the buttons show them.
+  var ENERGIES = [['Grass','🌿'],['Fire','🔥'],['Water','💧'],['Lightning','⚡'],['Psychic','🔮'],['Fighting','👊'],['Darkness','🌑'],['Metal','⚙️'],['Dragon','🐉'],['Colorless','⭐'],['Trainer','🎒']];
+  function energyName(t) { t = String(t || '').trim().toLowerCase(); for (var i = 0; i < ENERGIES.length; i++) if (ENERGIES[i][0].toLowerCase() === t) return ENERGIES[i][0]; return t ? String(t).replace(/^./, function (x) { return x.toUpperCase(); }) : ''; }
+  function energyIcon(name) { for (var i = 0; i < ENERGIES.length; i++) if (ENERGIES[i][0] === name) return ENERGIES[i][1]; return ''; }
+  function energyLabel(name) { var i = energyIcon(name); return (i ? i + ' ' : '') + name; }
+
+  // Google Sheets data comes in by JSONP so it works on any web host without a server.
+  function load(sheet, cb) {
+    var name = 'vaultCb' + Math.random().toString(36).slice(2);
+    var s = document.createElement('script');
+    var done = false;
+    window[name] = function (resp) { done = true; delete window[name]; s.remove(); cb(resp && resp.status !== 'error' ? resp.table : null); };
+    s.onerror = function () { if (!done) { delete window[name]; cb(null); } };
+    s.src = 'https://docs.google.com/spreadsheets/d/' + SHEET + '/gviz/tq?headers=1&sheet=' + encodeURIComponent(sheet) + '&tqx=responseHandler:' + name;
+    document.head.appendChild(s);
+    setTimeout(function () { if (!done) { delete window[name]; cb(null); } }, 20000);
+  }
+
+  load('Cards', function (t) {
+    if (!t) { failed = true; render(); return; }
+    cards = [];
+    t.rows.forEach(function (r) {
+      var c = r.c || [];
+      var id = txt(c[0]);
+      if (!/^C\d+/.test(id)) return;
+      var baseline = num(c[11]);
+      var current = num(c[13]); if (current == null) current = baseline;
+      var change = num(c[14]); if (change == null) change = (current || 0) - (baseline || 0);
+      var pct = num(c[15]);
+      if (pct == null) pct = baseline ? change / baseline * 100 : 0;
+      else if (Math.abs(pct) <= 5 && c[15] && typeof c[15].v === 'number' && String(c[15].f || '').indexOf('%') >= 0) pct = c[15].v * 100;
+      cards.push({ id: id, name: txt(c[1]) || id, qty: num(c[3]) || 1, set: txt(c[4]), number: txt(c[5]), finish: txt(c[6]), condition: txt(c[7]),
+        page: num(c[8]), slot: num(c[9]), added: txt(c[10]), paidText: txt(c[12]).trim(), paidNum: num(c[12]), baseline: baseline, current: current, change: change, pct: pct, basis: txt(c[19]), energy: energyName(txt(c[20])), artist: txt(c[21]).trim() });
+    });
+    render(); if (window.vaultRenderCharts) window.vaultRenderCharts();
+  });
+  load('Price History', function (t) {
+    if (t) t.rows.forEach(function (r) {
+      var c = r.c || [];
+      var d = c[0] && c[0].v;
+      var date = typeof d === 'string' && d.indexOf('Date(') === 0 ? (function () { var p = d.slice(5, -1).split(','); return new Date(+p[0], +p[1], +p[2]); })() : new Date(txt(c[0]));
+      history.push({ date: date, label: txt(c[0]), id: txt(c[1]), price: num(c[3]), type: txt(c[5]) });
+    });
+    render(); if (window.vaultRenderCharts) window.vaultRenderCharts();
+  });
+
+  // Lowercase, drop accents (Pokémon -> pokemon) and punctuation so searches match loosely.
+  function norm(t) { return String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9/ ]+/g, ' ').replace(/\s+/g, ' ').trim(); }
+
+  function visible() {
+    var words = norm(state.q).split(' ').filter(Boolean);
+    var list = cards.filter(function (c) {
+      if (state.filter === 'up' && !(c.change > 0.004)) return false;
+      if (state.filter === 'down' && !(c.change < -0.004)) return false;
+      if (state.filter === 'foreign' && !c.basis) return false;
+      if (state.set && c.set !== state.set) return false;
+      if (state.energy && c.energy !== state.energy) return false;
+      if (state.artist && c.artist !== state.artist) return false;
+      if (!words.length) return true;
+      var hay = norm([c.name, c.set, c.number, c.finish, c.basis, c.page ? 'page ' + c.page : ''].join(' '));
+      return words.every(function (w) { return hay.indexOf(w) >= 0; });
+    });
+    var by = {
+      binder: function (a, b) { return ((a.page || 9999) - (b.page || 9999)) || ((a.slot || 99) - (b.slot || 99)) || a.id.localeCompare(b.id); },
+      value: function (a, b) { return (b.current || 0) - (a.current || 0); },
+      gain: function (a, b) { return (b.change || 0) - (a.change || 0); },
+      drop: function (a, b) { return (a.change || 0) - (b.change || 0); },
+      name: function (a, b) { return a.name.localeCompare(b.name); },
+      set: function (a, b) {
+        var sa = (a.set || '').replace(/^the\s+/i, ''), sb = (b.set || '').replace(/^the\s+/i, '');
+        return sa.localeCompare(sb, undefined, { numeric: true, sensitivity: 'base' }) || String(a.number).localeCompare(String(b.number), undefined, { numeric: true }) || a.name.localeCompare(b.name);
+      }
+    }[state.sort];
+    return list.slice().sort(by);
+  }
+
+  function setText(id, v, cls) { var e = document.getElementById(id); e.textContent = v; e.className = e.className.replace(/\s?(pos|neg)/g, '') + (cls ? ' ' + cls : ''); }
+
+  function render() {
+    var grid = document.getElementById('grid');
+    if (failed) {
+      document.getElementById('lede').textContent = 'The prices didn’t load. Check that the Google Sheet is shared as “Anyone with the link can view,” then refresh.';
+      grid.replaceChildren(el('p', 'msg', 'Couldn’t reach the price sheet.'));
+      return;
+    }
+    if (!cards) return;
+
+    var count = 0, base = 0, now = 0;
+    cards.forEach(function (c) { count += c.qty; base += (c.baseline || 0) * c.qty; now += (c.current || 0) * c.qty; });
+    var chg = now - base, pct = base ? chg / base * 100 : 0;
+    var checks = history.filter(function (h) { return h.type === 'Check' && !isNaN(h.date); }).sort(function (a, b) { return b.date - a.date; });
+    var last = checks.length ? checks[0].date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : null;
+    var lede = document.getElementById('lede');
+    lede.replaceChildren();
+    var b = function (t) { return el('b', null, t); };
+    lede.append(b(count.toLocaleString()), ' cards worth ', b(money(now)), ', ', b(Math.abs(chg) < 0.005 ? 'unchanged' : (chg > 0 ? 'up ' : 'down ') + money(chg)), ' since they went into the vault.' + (last ? ' Prices last checked ' : ''));
+    if (last) lede.append(b(last), '.');
+
+    setText('t-now', money(now)); setText('t-start', 'Started at ' + money(base));
+    setText('t-chg', signedMoney(chg), chg > 0.004 ? 'pos' : chg < -0.004 ? 'neg' : ''); setText('t-pct', signedPct(pct));
+    var top = cards.slice().sort(function (a, b) { return (b.current || 0) - (a.current || 0); })[0];
+    var gain = cards.slice().sort(function (a, b) { return (b.change || 0) - (a.change || 0); })[0];
+    if (top) { setText('t-top', money(top.current)); setText('t-top-name', top.name); }
+    if (gain) { setText('t-gain', signedMoney(gain.change), gain.change > 0.004 ? 'pos' : ''); setText('t-gain-name', gain.name); }
+
+    var list = visible();
+    // Hold the grid's height and the scroll position while it is rebuilt, so the page doesn't jump to the top.
+    var keepY = window.scrollY;
+    grid.style.minHeight = grid.offsetHeight + 'px';
+    var sb = document.getElementById('setbar'); sb.hidden = !state.set;
+    if (state.set) document.getElementById('setbar-name').textContent = state.set;
+    renderEnergyRow();
+    var pb = document.getElementById('pickbar'), pt = document.getElementById('pickbar-text');
+    pb.hidden = !(state.energy || state.artist);
+    pt.replaceChildren();
+    if (state.energy) pt.append('Showing ', el('b', null, energyLabel(state.energy)), ' cards');
+    if (state.energy && state.artist) pt.append(', ');
+    if (state.artist) pt.append(state.energy ? 'drawn by ' : 'Showing cards drawn by ', el('b', null, state.artist));
+    document.getElementById('count').textContent = list.length === cards.length ? 'Showing all ' + list.length + ' cards. Tap a card for details.' : 'Showing ' + list.length + ' of ' + cards.length + ' cards.';
+    grid.replaceChildren();
+    if (!list.length) { grid.append(el('p', 'msg', 'No cards match. Try another search or filter.')); grid.style.minHeight = ''; fromSearch = false; return; }
+    var cols = Math.max(1, Math.floor((grid.clientWidth + 12) / 162));
+    var oi = list.findIndex(function (c) { return c.id === state.open; });
+    var after = oi < 0 ? -1 : Math.min(list.length - 1, Math.floor(oi / cols) * cols + cols - 1);
+    list.forEach(function (c, i) {
+      var card = el('button', 'card' + (c.id === state.open ? ' open' : ''));
+      card.type = 'button'; card.setAttribute('aria-expanded', String(c.id === state.open));
+      var img = el('img', 'photo'); img.src = 'photos/' + c.id + '.jpg'; img.alt = c.name; img.loading = 'lazy';
+      img.onerror = function () { img.removeAttribute('src'); };
+      card.append(img);
+      if (c.qty > 1) card.append(el('span', 'qty', '×' + c.qty));
+      card.append(el('div', 'name', c.name), el('div', 'meta', [c.set, c.number].filter(Boolean).join(' · ')));
+      var row = el('div', 'row'); row.append(el('span', 'price', money(c.current)), el('span', 'pill ' + tone(c.change), signedPct(c.pct)));
+      card.append(row);
+      card.onclick = function () { toggleCard(c, card); };
+      grid.append(card);
+      if (i === after) grid.append(detail(list[oi]));
+    });
+    grid.style.minHeight = '';
+    if (!fromSearch) window.scrollTo(0, keepY);
+    fromSearch = false;
+    if (scrollToOpen) {
+      scrollToOpen = false;
+      var d = grid.querySelector('.detail');
+      var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (d) requestAnimationFrame(function () { d.scrollIntoView({ block: 'nearest', behavior: reduce ? 'auto' : 'smooth' }); });
+    }
+  }
+  var scrollToOpen = false, fromSearch = false;
+
+  // Opening or closing a card only adds or removes the details box. The rest of the grid is left alone,
+  // so the page never reflows or jumps.
+  function closeDetail() {
+    var grid = document.getElementById('grid');
+    var old = grid.querySelector('.detail'); if (old) old.remove();
+    grid.querySelectorAll('.card.open').forEach(function (x) { x.classList.remove('open'); x.setAttribute('aria-expanded', 'false'); });
+    state.open = null;
+  }
+  function toggleCard(c, cardEl) {
+    var wasOpen = state.open === c.id;
+    closeDetail();
+    if (wasOpen) return;
+    state.open = c.id;
+    cardEl.classList.add('open'); cardEl.setAttribute('aria-expanded', 'true');
+    var all = Array.prototype.slice.call(document.querySelectorAll('#grid .card'));
+    var last = cardEl, top = cardEl.offsetTop;
+    for (var j = all.indexOf(cardEl) + 1; j < all.length; j++) { if (Math.abs(all[j].offsetTop - top) > 2) break; last = all[j]; }
+    var d = detail(c);
+    last.after(d);
+    var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    requestAnimationFrame(function () { d.scrollIntoView({ block: 'nearest', behavior: reduce ? 'auto' : 'smooth' }); });
+  }
+
+  function detail(c) {
+    var box = el('div', 'detail');
+    var img = el('img', 'photo'); img.src = 'photos/' + c.id + '.jpg'; img.alt = c.name;
+    var body = el('div'); body.style.minWidth = '0';
+    body.append(el('h2', null, c.name), el('div', 'meta', [c.set, c.number, c.finish].filter(Boolean).join(' · ')));
+    var dl = el('dl', 'facts');
+    var add = function (k, v, cls) { var dd = el('dd', cls || null, v); dl.append(el('dt', null, k), dd); };
+    if (c.set) {
+      var setBtn = el('button', 'setlink', c.set); setBtn.type = 'button';
+      setBtn.setAttribute('aria-label', 'Show all cards from ' + c.set);
+      setBtn.onclick = function () { showSet(c.set); };
+      var sdd = el('dd'); sdd.append(setBtn); dl.append(el('dt', null, 'Set'), sdd);
+    }
+    if (c.energy) {
+      var eBtn = el('button', 'setlink', energyLabel(c.energy)); eBtn.type = 'button';
+      eBtn.setAttribute('aria-label', 'Show all ' + c.energy + ' cards');
+      eBtn.onclick = function () { showPick('energy', c.energy); };
+      var edd = el('dd'); edd.append(eBtn); dl.append(el('dt', null, 'Energy'), edd);
+    }
+    if (c.artist) {
+      var aBtn = el('button', 'setlink', c.artist); aBtn.type = 'button';
+      aBtn.setAttribute('aria-label', 'Show all cards drawn by ' + c.artist);
+      aBtn.onclick = function () { showPick('artist', c.artist); };
+      var add_ = el('dd'); add_.append(aBtn); dl.append(el('dt', null, 'Artist'), add_);
+    }
+    add('Worth now', money(c.current));
+    add('Started at', money(c.baseline));
+    add('Change', signedMoney(c.change) + ' (' + signedPct(c.pct) + ')', tone(c.change));
+    if (c.paidText) {
+      if (c.paidNum != null) {
+        add('Paid', money(c.paidNum));
+        var vsPaid = (c.current || 0) - c.paidNum;
+        add('Vs. what you paid', signedMoney(vsPaid) + (c.paidNum ? ' (' + signedPct(vsPaid / c.paidNum * 100) + ')' : ''), tone(vsPaid));
+      } else {
+        add('Paid or traded', c.paidText);
+      }
+    }
+    if (c.qty > 1) add('How many', c.qty + ' (worth ' + money(c.current * c.qty) + ' together)');
+    conditionRow(dl, c);
+    if (c.page) add('In the binder', 'Page ' + c.page + ', slot ' + c.slot);
+    if (c.added) add('Added', c.added);
+    body.append(dl);
+    if (c.basis) body.append(el('p', 'note', 'Price note: ' + c.basis + '.'));
+    var spark = el('div', 'spark'); spark.append(el('p', 'spark-title', 'Price over time'));
+    body.append(spark);
+    var close = el('button', 'close', 'Close'); close.type = 'button';
+    close.onclick = function () { closeDetail(); };
+    box.append(img, body, close);
+    var pts = history.filter(function (h) { return h.id === c.id && h.price != null && !isNaN(h.date); }).sort(function (a, b) { return a.date - b.date; });
+    requestAnimationFrame(function () { drawSpark(spark, pts, c); });
+    return box;
+  }
+
+  function drawSpark(box, pts, c) {
+    if (pts.length < 2) { box.append(el('p', 'note', 'Only the starting price so far. The line fills in after each price check.')); return; }
+    var w = Math.max(240, box.clientWidth || 300), h = 110, m = { t: 14, r: 52, b: 22, l: 52 };
+    var t0 = +pts[0].date, t1 = +pts[pts.length - 1].date || t0 + 1;
+    var lo = Math.min.apply(null, pts.map(function (p) { return p.price; })), hi = Math.max.apply(null, pts.map(function (p) { return p.price; }));
+    var pad = (hi - lo) * 0.15 || hi * 0.1 || 1; lo -= pad; hi += pad;
+    var x = function (d) { return m.l + (t1 === t0 ? 0 : (d - t0) / (t1 - t0)) * (w - m.l - m.r); };
+    var y = function (v) { return m.t + (1 - (v - lo) / (hi - lo)) * (h - m.t - m.b); };
+    var ns = 'http://www.w3.org/2000/svg';
+    var svg = document.createElementNS(ns, 'svg'); svg.setAttribute('viewBox', '0 0 ' + w + ' ' + h); svg.setAttribute('role', 'img');
+    svg.setAttribute('aria-label', c.name + ' price from ' + money(pts[0].price) + ' to ' + money(pts[pts.length - 1].price));
+    var mk = function (tag, attrs) { var e = document.createElementNS(ns, tag); for (var k in attrs) e.setAttribute(k, attrs[k]); svg.appendChild(e); return e; };
+    if (c.baseline != null) mk('line', { x1: m.l, x2: w - m.r, y1: y(c.baseline), y2: y(c.baseline), stroke: 'var(--line)', 'stroke-dasharray': '3 3' });
+    mk('path', { d: pts.map(function (p, i) { return (i ? 'L' : 'M') + x(+p.date) + ',' + y(p.price); }).join(''), fill: 'none', stroke: 'var(--accent)', 'stroke-width': 2.5 });
+    var tip = el('div', 'tip'); tip.hidden = true; box.append(tip);
+    pts.forEach(function (p) {
+      var dot = mk('circle', { cx: x(+p.date), cy: y(p.price), r: 5, fill: 'var(--accent)', stroke: 'var(--panel)', 'stroke-width': 2 });
+      dot.style.cursor = 'pointer';
+      var show = function () { var bb = box.getBoundingClientRect(); tip.hidden = false; tip.textContent = p.label + ': ' + money(p.price);
+        tip.style.left = Math.max(0, Math.min(bb.width - 140, x(+p.date) / w * bb.width - 60)) + 'px'; tip.style.top = (y(p.price) / h * (bb.height - 24)) - 6 + 'px'; };
+      dot.addEventListener('pointerenter', show); dot.addEventListener('click', show);
+      dot.addEventListener('pointerleave', function () { tip.hidden = true; });
+    });
+    var lab = function (xx, yy, t, anchor) { var e = mk('text', { x: xx, y: yy, 'text-anchor': anchor || 'start' }); e.textContent = t; };
+    lab(m.l - 6, y(pts[0].price) + 4, money(pts[0].price), 'end');
+    lab(w - m.r + 6, y(pts[pts.length - 1].price) + 4, money(pts[pts.length - 1].price));
+    var fmt = function (d) { return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); };
+    lab(m.l, h - 4, fmt(pts[0].date)); lab(w - m.r, h - 4, fmt(pts[pts.length - 1].date), 'end');
+    box.append(svg);
+  }
+
+  var searchBox = document.getElementById('search');
+  var onSearch = function () {
+    if (searchBox.value === state.q) return;
+    state.q = searchBox.value; state.open = null; fromSearch = true; render();
+  };
+  ['input', 'keyup', 'search', 'change', 'compositionend'].forEach(function (ev) { searchBox.addEventListener(ev, onSearch); });
+  // Enter / Search on a phone keyboard closes the keyboard and shows the results.
+  searchBox.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { e.preventDefault(); onSearch(); searchBox.blur(); document.getElementById('count').scrollIntoView({ block: 'start', behavior: 'smooth' }); }
+  });
+  document.getElementById('sort').addEventListener('change', function (e) { state.sort = e.target.value; render(); });
+  document.querySelectorAll('.chip').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      state.filter = btn.dataset.f; state.open = null; if (btn.dataset.f === 'all') state.set = null;
+      document.querySelectorAll('.chip').forEach(function (b) { b.classList.toggle('on', b === btn); b.setAttribute('aria-pressed', String(b === btn)); });
+      render();
+    });
+  });
+  // ---------- Charts view ----------
+  var NS = 'http://www.w3.org/2000/svg';
+  var dayKey = function (d) { return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(); };
+  var shortDate = function (t) { return new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); };
+  var compactMoney = function (v) { var a = Math.abs(v); return (v < 0 ? '−' : '') + '$' + (a >= 1000 ? (a / 1000).toFixed(1) + 'k' : a.toFixed(0)); };
+
+  // Rebuilds the collection day by day from the price history: each card counts from the day it was
+  // added, at its latest known price on each date, times how many copies Asher has.
+  function timeline() {
+    var byCard = {};
+    history.forEach(function (h) {
+      if (!h.id || h.price == null || isNaN(h.date)) return;
+      (byCard[h.id] = byCard[h.id] || []).push({ t: dayKey(h.date), p: h.price });
+    });
+    Object.keys(byCard).forEach(function (k) { byCard[k].sort(function (a, b) { return a.t - b.t; }); });
+    var days = {};
+    Object.keys(byCard).forEach(function (k) { byCard[k].forEach(function (r) { days[r.t] = 1; }); });
+    var dates = Object.keys(days).map(Number).sort(function (a, b) { return a - b; });
+    return dates.map(function (t) {
+      var worth = 0, start = 0, count = 0;
+      cards.forEach(function (c) {
+        var rows = byCard[c.id]; if (!rows || rows[0].t > t) return;
+        var price = rows[0].p;
+        for (var i = 0; i < rows.length && rows[i].t <= t; i++) price = rows[i].p;
+        var base = c.baseline != null ? c.baseline : rows[0].p;
+        worth += price * c.qty; start += base * c.qty; count += c.qty;
+      });
+      return { t: t, worth: worth, start: start, gain: worth - start, count: count };
+    });
+  }
+
+  function niceTicks(lo, hi, n) {
+    if (hi === lo) { hi = lo + 1; }
+    var step = Math.pow(10, Math.floor(Math.log10((hi - lo) / n)));
+    var err = (hi - lo) / n / step;
+    step *= err >= 7.5 ? 10 : err >= 3.5 ? 5 : err >= 1.5 ? 2 : 1;
+    var ticks = [];
+    for (var v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) ticks.push(+v.toFixed(6));
+    return ticks;
+  }
+
+  // Line chart drawn to scale with a tap/hover tooltip on each point.
+  function lineChart(box, pts, series, opts) {
+    box.replaceChildren();
+    if (pts.length < 2) { box.append(el('p', 'note-small', 'The chart fills in after the next price check.')); return; }
+    var w = Math.max(280, box.clientWidth || 320), h = 210;
+    var vals = []; pts.forEach(function (p) { series.forEach(function (s) { vals.push(p[s.key]); }); });
+    if (opts.zero) vals.push(0);
+    var lo = Math.min.apply(null, vals), hi = Math.max.apply(null, vals);
+    var pad = (hi - lo) * 0.08 || Math.abs(hi) * 0.1 || 1;
+    lo = opts.floor0 ? Math.min(0, lo) : lo - pad; hi = hi + pad;
+    var ticks = niceTicks(lo, hi, 4);
+    lo = Math.min(lo, ticks[0]); hi = Math.max(hi, ticks[ticks.length - 1]);
+    var fmt = opts.format || compactMoney;
+    var svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', opts.label);
+    var mk = function (tag, a, parent) { var e = document.createElementNS(NS, tag); for (var k in a) e.setAttribute(k, a[k]); (parent || svg).appendChild(e); return e; };
+    // measure widest tick label for the left margin
+    box.append(svg); svg.setAttribute('viewBox', '0 0 ' + w + ' ' + h);
+    var probe = mk('text', { x: 0, y: -100 }); var mw = 0;
+    ticks.forEach(function (v) { probe.textContent = fmt(v); mw = Math.max(mw, probe.getComputedTextLength() || fmt(v).length * 6.5); });
+    probe.remove();
+    var m = { t: 10, r: 12, b: 24, l: Math.ceil(mw) + 10 };
+    var t0 = pts[0].t, t1 = pts[pts.length - 1].t;
+    var x = function (t) { return m.l + (t - t0) / (t1 - t0) * (w - m.l - m.r); };
+    var y = function (v) { return m.t + (1 - (v - lo) / (hi - lo)) * (h - m.t - m.b); };
+    ticks.forEach(function (v) {
+      mk('line', { x1: m.l, x2: w - m.r, y1: y(v), y2: y(v), 'class': 'grid-line', 'stroke-width': v === 0 && opts.zero ? 1.5 : 1 });
+      var tx = mk('text', { x: m.l - 6, y: y(v) + 4, 'text-anchor': 'end' }); tx.textContent = fmt(v);
+    });
+    // x labels: first, last, and a middle one when there's room
+    var xl = [pts[0], pts[pts.length - 1]];
+    if (pts.length > 2 && w > 360) xl.splice(1, 0, pts[Math.floor(pts.length / 2)]);
+    xl.forEach(function (p, i) { var tx = mk('text', { x: x(p.t), y: h - 6, 'text-anchor': i === 0 ? 'start' : i === xl.length - 1 ? 'end' : 'middle' }); tx.textContent = shortDate(p.t); });
+    series.forEach(function (s) {
+      var d = pts.map(function (p, i) {
+        var px = x(p.t), py = y(p[s.key]);
+        if (s.step && i) return 'H' + px + 'V' + py;
+        return (i ? 'L' : 'M') + px + ',' + py;
+      }).join('');
+      mk('path', { d: d, fill: 'none', stroke: s.color, 'stroke-width': s.width || 2.5, 'stroke-dasharray': s.dash || '', 'stroke-linejoin': 'round' });
+    });
+    var main = series[0];
+    var tip = el('div', 'tip'); tip.hidden = true; box.append(tip);
+    var hl = mk('line', { y1: m.t, y2: h - m.b, stroke: 'var(--line)', 'stroke-width': 1 }); hl.style.display = 'none';
+    var dots = pts.map(function (p) { return mk('circle', { cx: x(p.t), cy: y(p[main.key]), r: 3.5, fill: main.color, stroke: 'var(--panel)', 'stroke-width': 1.5 }); });
+    var last = pts[pts.length - 1];
+    dots[dots.length - 1].setAttribute('r', 5);
+    function show(i) {
+      var p = pts[i], bb = box.getBoundingClientRect();
+      hl.style.display = ''; hl.setAttribute('x1', x(p.t)); hl.setAttribute('x2', x(p.t));
+      tip.hidden = false;
+      tip.textContent = shortDate(p.t) + ': ' + series.map(function (s) { return (s.tipLabel ? s.tipLabel + ' ' : '') + (s.tipFormat || money)(p[s.key]); }).join(' · ');
+      var px = x(p.t) / w * bb.width;
+      tip.style.left = Math.max(0, Math.min(bb.width - tip.offsetWidth, px - tip.offsetWidth / 2)) + 'px';
+      tip.style.top = Math.max(0, y(p[main.key]) / h * bb.height - 34) + 'px';
+    }
+    var hit = mk('rect', { x: m.l, y: m.t, width: w - m.l - m.r, height: h - m.t - m.b, fill: 'transparent' });
+    var pick = function (ev) {
+      var r = svg.getBoundingClientRect(); var cx = (ev.clientX - r.left) / r.width * w;
+      var best = 0; pts.forEach(function (p, i) { if (Math.abs(x(p.t) - cx) < Math.abs(x(pts[best].t) - cx)) best = i; }); show(best);
+    };
+    hit.addEventListener('pointermove', pick); hit.addEventListener('pointerdown', pick);
+    hit.addEventListener('pointerleave', function () { tip.hidden = true; hl.style.display = 'none'; });
+    return last;
+  }
+
+  // Horizontal bars for the biggest gainers and drops, labels printed so it reads without hovering.
+  function moversChart(box) {
+    box.replaceChildren();
+    var rows = cards.map(function (c) { return { name: c.name, v: (c.change || 0) * c.qty }; }).filter(function (r) { return Math.abs(r.v) >= 0.01; });
+    var ups = rows.filter(function (r) { return r.v > 0; }).sort(function (a, b) { return b.v - a.v; }).slice(0, 5);
+    var downs = rows.filter(function (r) { return r.v < 0; }).sort(function (a, b) { return a.v - b.v; }).slice(0, 5);
+    var list = ups.concat(downs);
+    if (!list.length) { box.append(el('p', 'note-small', 'No price changes yet.')); return; }
+    var w = Math.max(280, box.clientWidth || 320), rowH = 26, gap = ups.length && downs.length ? 14 : 0, h = list.length * rowH + gap + 4;
+    var svg = document.createElementNS(NS, 'svg'); svg.setAttribute('viewBox', '0 0 ' + w + ' ' + h); svg.setAttribute('role', 'img');
+    svg.setAttribute('aria-label', 'Biggest gainers and drops in dollars');
+    var mk = function (tag, a) { var e = document.createElementNS(NS, tag); for (var k in a) e.setAttribute(k, a[k]); svg.appendChild(e); return e; };
+    box.append(svg);
+    var labelW = Math.min(150, w * 0.42), valW = 62, maxV = Math.max.apply(null, list.map(function (r) { return Math.abs(r.v); }));
+    var barMax = w - labelW - valW - 8;
+    list.forEach(function (r, i) {
+      var yy = i * rowH + (i >= ups.length ? gap : 0) + 2;
+      var name = r.name.length > 22 && w < 420 ? r.name.slice(0, 21) + '…' : r.name;
+      var t = mk('text', { x: 0, y: yy + 16 }); t.textContent = name; t.style.fill = 'var(--ink)';
+      var bw = Math.max(2, Math.abs(r.v) / maxV * barMax);
+      mk('rect', { x: labelW, y: yy + 4, width: bw, height: 16, rx: 3, fill: r.v > 0 ? 'var(--up)' : 'var(--down)' });
+      var vt = mk('text', { x: labelW + bw + 6, y: yy + 16 }); vt.textContent = signedMoney(r.v); vt.style.fill = r.v > 0 ? 'var(--up)' : 'var(--down)';
+    });
+  }
+
+  function renderCharts() {
+    if (!cards || document.getElementById('view-charts').hidden) return;
+    var pts = timeline();
+    var intro = document.getElementById('charts-intro');
+    if (!pts.length) { intro.textContent = 'Charts appear once prices load.'; return; }
+    var first = pts[0], last = pts[pts.length - 1];
+    var pct = last.start ? last.gain / last.start * 100 : 0;
+    intro.replaceChildren();
+    var b = function (t) { return el('b', null, t); };
+    intro.append('Since ', b(shortDate(first.t)), ' the vault has grown from ', b(String(first.count)), ' to ', b(String(last.count)), ' cards. On the latest prices it’s worth ', b(money(last.worth)), ', which is ', b(money(Math.abs(last.gain)) + (last.gain >= 0 ? ' more' : ' less')), ' than those cards were worth when they were added (', b(signedPct(pct)), ').');
+
+    lineChart(document.getElementById('chart-value'), pts, [
+      { key: 'worth', color: 'var(--accent)', tipLabel: 'Worth' },
+      { key: 'start', color: 'var(--muted)', dash: '4 4', width: 1.8, tipLabel: 'When added' }
+    ], { label: 'Collection value over time compared with its value when cards were added', floor0: true });
+    var sv = document.getElementById('sub-value'); sv.replaceChildren('Now ', b(money(last.worth)), ', up from ', b(money(first.worth)), ' on ', b(shortDate(first.t)), '.');
+
+    var gainColor = last.gain >= 0 ? 'var(--up)' : 'var(--down)';
+    lineChart(document.getElementById('chart-gain'), pts, [
+      { key: 'gain', color: gainColor, tipFormat: signedMoney }
+    ], { label: 'Gain or loss versus starting prices over time', zero: true, format: function (v) { return v === 0 ? '$0' : (v > 0 ? '+' : '') + compactMoney(v); } });
+    var sg = document.getElementById('sub-gain'); sg.replaceChildren('Now ', b(signedMoney(last.gain)), ' (', b(signedPct(pct)), ').');
+
+    lineChart(document.getElementById('chart-count'), pts, [
+      { key: 'count', color: 'var(--chip-on)', step: true, tipFormat: function (v) { return v + ' cards'; } }
+    ], { label: 'Number of cards in the vault over time', floor0: true, format: function (v) { return String(Math.round(v)); } });
+    var sc = document.getElementById('sub-count'); sc.replaceChildren(b(String(last.count)), ' cards now, ', b('+' + (last.count - first.count)), ' since ', b(shortDate(first.t)), '.');
+
+    moversChart(document.getElementById('chart-movers'));
+  }
+
+  // ---------- Switching between Cards and Charts ----------
+  function showView() {
+    var v = location.hash === '#charts' ? 'charts' : 'cards';
+    document.getElementById('view-cards').hidden = v !== 'cards';
+    document.getElementById('view-charts').hidden = v !== 'charts';
+    document.querySelectorAll('.tab').forEach(function (t) {
+      var on = t.dataset.view === v; t.classList.toggle('on', on);
+      if (on) t.setAttribute('aria-current', 'page'); else t.removeAttribute('aria-current');
+    });
+    if (v === 'charts') renderCharts(); else render();
+  }
+  window.vaultRenderCharts = renderCharts;
+  window.addEventListener('hashchange', showView);
+  showView();
+  // ---------- Changing a card's condition ----------
+  var HELPER_URL = 'https://script.google.com/macros/s/AKfycbwbZYJHBdUZrz_jmNAdoXf270LEmGY4NT-eNMT3nnzedsxK8hN20XU0zp1l6-cLNxwevQ/exec';
+  var CONDITIONS = [
+    ['Near Mint', 'almost perfect'],
+    ['Lightly Played', 'a tiny scratch or a little white on the edges'],
+    ['Moderately Played', 'scuffs or a soft corner'],
+    ['Heavily Played', 'lots of wear, bends or creases'],
+    ['Damaged', 'torn, water damage or a big crease']
+  ];
+  var savedPass = function () { try { return localStorage.getItem('vaultPass') || ''; } catch (e) { return ''; } };
+  var keepPass = function (v) { try { localStorage.setItem('vaultPass', v); } catch (e) {} };
+
+  function conditionRow(dl, c) {
+    var dd = el('dd'); var row = el('div', 'cond-row');
+    var label = el('span', null, c.condition || 'Near Mint');
+    var btn = el('button', 'cond-edit', 'Change condition'); btn.type = 'button';
+    row.append(label, btn); dd.append(row);
+    dl.append(el('dt', null, 'Condition'), dd);
+    var panel = null;
+    btn.onclick = function () {
+      if (panel) { panel.remove(); panel = null; return; }
+      panel = el('div', 'cond-panel');
+      var pick = c.condition || 'Near Mint';
+      panel.append(el('p', null, 'How does this card look?'));
+      var opts = el('div', 'cond-options');
+      var hint = el('p');
+      var drawOpts = function () {
+        opts.replaceChildren();
+        CONDITIONS.forEach(function (o) {
+          var b = el('button', 'cond-opt' + (o[0] === pick ? ' on' : ''), o[0]); b.type = 'button';
+          b.setAttribute('aria-pressed', String(o[0] === pick));
+          b.onclick = function () { pick = o[0]; drawOpts(); };
+          opts.append(b);
+          if (o[0] === pick) hint.textContent = o[0] + ': ' + o[1] + '.';
+        });
+      };
+      drawOpts();
+      var line = el('div', 'cond-line');
+      var pass = el('input', 'cond-pass'); pass.type = 'password'; pass.placeholder = 'Family secret word'; pass.autocomplete = 'off';
+      pass.setAttribute('aria-label', 'Family secret word'); pass.value = savedPass();
+      var save = el('button', 'cond-save', 'Save'); save.type = 'button';
+      line.append(pass, save);
+      var msg = el('div', 'cond-msg'); msg.setAttribute('role', 'status');
+      save.onclick = function () {
+        if (!pass.value) { msg.className = 'cond-msg bad'; msg.textContent = 'Type the family secret word first.'; return; }
+        if (pick === (c.condition || 'Near Mint')) { msg.className = 'cond-msg'; msg.textContent = 'That’s already its condition.'; return; }
+        save.disabled = true; msg.className = 'cond-msg'; msg.textContent = 'Saving…';
+        fetch(HELPER_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'setCondition', id: c.id, condition: pick, passcode: pass.value }) })
+          .then(function (r) { return r.json(); })
+          .then(function (res) {
+            save.disabled = false;
+            if (!res.ok) { msg.className = 'cond-msg bad'; msg.textContent = res.error || 'That didn’t save. Try again.'; return; }
+            keepPass(pass.value);
+            c.condition = pick; label.textContent = pick;
+            msg.className = 'cond-msg ok';
+            msg.textContent = 'Saved! The price updates at the next price check (the 1st or 15th).';
+          })
+          .catch(function () { save.disabled = false; msg.className = 'cond-msg bad'; msg.textContent = 'Couldn’t reach the vault. Check your internet and try again.'; });
+      };
+      panel.append(opts, hint, line, msg);
+      dl.after(panel);
+    };
+  }
+
+  // Tapping a set name shows only that set's cards, in card number order.
+  function showSet(name) {
+    state.set = name; state.sort = 'set'; state.open = null; state.q = ''; state.filter = 'all'; state.energy = null; state.artist = null;
+    document.getElementById('search').value = '';
+    document.getElementById('sort').value = 'set';
+    document.querySelectorAll('.chip').forEach(function (b) { var on = b.dataset.f === 'all'; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
+    if (location.hash === '#charts') location.hash = '#cards';
+    render();
+    document.getElementById('setbar').scrollIntoView({ block: 'start', behavior: 'smooth' });
+  }
+  document.getElementById('setbar-clear').addEventListener('click', function () { state.set = null; state.sort = 'binder'; document.getElementById('sort').value = 'binder'; render(); });
+
+  // Energy buttons above the cards, each with how many cards have that energy.
+  function renderEnergyRow() {
+    var row = document.getElementById('echips');
+    var counts = {};
+    cards.forEach(function (c) { if (c.energy) counts[c.energy] = (counts[c.energy] || 0) + 1; });
+    var names = ENERGIES.map(function (e) { return e[0]; }).filter(function (n) { return counts[n]; });
+    Object.keys(counts).forEach(function (n) { if (names.indexOf(n) < 0) names.push(n); });
+    row.hidden = !names.length;
+    var keepX = row.scrollLeft;
+    row.replaceChildren();
+    var make = function (label, n, value) {
+      var b = el('button', 'echip' + (state.energy === value ? ' on' : ''), label); b.type = 'button';
+      b.setAttribute('aria-pressed', String(state.energy === value));
+      b.append(el('span', 'n', String(n)));
+      b.onclick = function () { state.energy = value; state.open = null; render(); };
+      row.append(b);
+    };
+    make('All energies', cards.length, null);
+    names.forEach(function (n) { make(energyLabel(n), counts[n], n); });
+    row.scrollLeft = keepX;
+  }
+
+  // Tapping Energy or Artist in a card's pop-up closes it and shows only the matching cards.
+  function showPick(kind, value) {
+    closeDetail();
+    state.set = null; state.q = ''; state.filter = 'all'; state.energy = null; state.artist = null;
+    state[kind] = value;
+    if (state.sort === 'set') state.sort = 'binder';
+    document.getElementById('search').value = '';
+    document.getElementById('sort').value = state.sort;
+    document.querySelectorAll('.chip').forEach(function (b) { var on = b.dataset.f === 'all'; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
+    if (location.hash === '#charts') location.hash = '#cards';
+    render();
+    document.getElementById(kind === 'energy' ? 'echips' : 'pickbar').scrollIntoView({ block: 'start', behavior: 'smooth' });
+  }
+  document.getElementById('pickbar-clear').addEventListener('click', function () { state.energy = null; state.artist = null; render(); });
+  var lastW = window.innerWidth;
+  window.addEventListener('resize', function () { if (Math.abs(window.innerWidth - lastW) > 40) { lastW = window.innerWidth; render(); renderCharts(); } });
+})();
+</script>
+</body>
+</html>
