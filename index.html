@@ -154,6 +154,24 @@
   .charts-intro { margin: 0; color: var(--muted); max-width: 70ch; }
   .charts-intro b { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
   .note-small { font-size: 12px; color: var(--muted); margin: 8px 0 0; }
+  .addbtn { align-self: flex-start; font: inherit; font-weight: 700; font-size: 16px; padding: 12px 20px; border-radius: 999px; border: 0; background: var(--accent); color: #141a2e; cursor: pointer; }
+  .add-wrap { position: fixed; inset: 0; z-index: 50; background: rgba(8, 12, 28, .55); display: flex; align-items: flex-end; justify-content: center; }
+  .add-sheet { width: 100%; max-width: 560px; max-height: 92vh; overflow-y: auto; background: var(--panel); color: var(--ink); border-radius: 20px 20px 0 0; padding: 20px 16px calc(20px + env(safe-area-inset-bottom, 0px)); display: flex; flex-direction: column; gap: 14px; }
+  @media (min-width: 600px) { .add-wrap { align-items: center; } .add-sheet { border-radius: 20px; } }
+  .add-sheet h2 { margin: 0; font-size: 22px; }
+  .add-sheet p { margin: 0; color: var(--muted); font-size: 15px; }
+  .add-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .add-x { font: inherit; font-size: 14px; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); cursor: pointer; }
+  .add-big { font: inherit; font-weight: 700; font-size: 18px; padding: 16px; border-radius: 14px; border: 0; background: var(--accent); color: #141a2e; cursor: pointer; text-align: center; }
+  .add-alt { font: inherit; font-weight: 600; font-size: 16px; padding: 14px; border-radius: 14px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); cursor: pointer; }
+  .add-big[disabled], .add-alt[disabled] { opacity: .55; cursor: default; }
+  .add-pass { font: inherit; font-size: 22px; letter-spacing: .2em; text-align: center; padding: 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+  .add-thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 8px; }
+  .add-thumb { position: relative; aspect-ratio: 3 / 4; border-radius: 8px; overflow: hidden; background: var(--bg); border: 1px solid var(--line); }
+  .add-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .add-thumb span { position: absolute; left: 4px; bottom: 4px; font-size: 12px; font-weight: 700; padding: 2px 6px; border-radius: 999px; background: rgba(0,0,0,.65); color: #fff; }
+  .add-msg { font-size: 15px; min-height: 1.2em; }
+  .add-msg.bad { color: var(--down); } .add-msg.ok { color: var(--up); }
 </style>
 </head>
 <body>
@@ -179,6 +197,7 @@
       <div class="tile"><span class="tile-label">Most valuable card</span><span class="tile-value" id="t-top">—</span><span class="tile-sub" id="t-top-name">&nbsp;</span></div>
       <div class="tile"><span class="tile-label">Biggest gain</span><span class="tile-value" id="t-gain">—</span><span class="tile-sub" id="t-gain-name">&nbsp;</span></div>
     </div>
+    <button class="addbtn" type="button" id="add-open">📷 Add cards</button>
   </div>
 </header>
 
@@ -238,9 +257,26 @@
       </article>
     </div>
    </section>
-    <footer>Prices are Near Mint market prices, checked on the 1st and 15th of each month. Site version 11.</footer>
+    <footer>Prices are Near Mint market prices, checked on the 1st and 15th of each month. Site version 12.</footer>
   </div>
 </main>
+
+<div class="add-wrap" id="add" hidden role="dialog" aria-modal="true" aria-labelledby="add-title">
+  <div class="add-sheet">
+    <div class="add-top"><h2 id="add-title">Add cards</h2><button class="add-x" type="button" id="add-close">Close</button></div>
+    <div id="add-pass-step" hidden>
+      <p style="margin-bottom:10px">Type the family passcode. This phone will remember it.</p>
+      <input class="add-pass" id="add-pass" type="password" inputmode="numeric" autocomplete="off" aria-label="Family passcode" style="width:100%;box-sizing:border-box">
+    </div>
+    <p id="add-help">Take a picture of a card, or a whole binder page. Lay it flat in good light.</p>
+    <div class="add-thumbs" id="add-thumbs"></div>
+    <p class="add-msg" id="add-msg" role="status"></p>
+    <button class="add-big" type="button" id="add-shoot">📷 Take a picture</button>
+    <button class="add-alt" type="button" id="add-more" hidden>📷 Upload more cards</button>
+    <button class="add-big" type="button" id="add-finish" hidden>✅ Finished, update pricing</button>
+    <input type="file" id="add-file" accept="image/*" capture="environment" multiple hidden>
+  </div>
+</div>
 
 <script>
 (function () {
@@ -293,7 +329,7 @@
       if (pct == null) pct = baseline ? change / baseline * 100 : 0;
       else if (Math.abs(pct) <= 5 && c[15] && typeof c[15].v === 'number' && String(c[15].f || '').indexOf('%') >= 0) pct = c[15].v * 100;
       cards.push({ id: id, name: txt(c[1]) || id, qty: num(c[3]) || 1, set: txt(c[4]), number: txt(c[5]), finish: txt(c[6]), condition: txt(c[7]),
-        page: num(c[8]), slot: num(c[9]), added: txt(c[10]), paidText: txt(c[12]).trim(), paidNum: num(c[12]), baseline: baseline, current: current, change: change, pct: pct, basis: txt(c[19]), energy: energyName(txt(c[20])), artist: txt(c[21]).trim() });
+        page: num(c[8]), slot: num(c[9]), added: txt(c[10]), paidText: txt(c[12]).trim(), paidNum: num(c[12]), baseline: baseline, current: current, change: change, pct: pct, basis: txt(c[19]), image: txt(c[18]).trim(), energy: energyName(txt(c[20])), artist: txt(c[21]).trim() });
     });
     render(); if (window.vaultRenderCharts) window.vaultRenderCharts();
   });
@@ -389,7 +425,7 @@
       var card = el('button', 'card' + (c.id === state.open ? ' open' : ''));
       card.type = 'button'; card.setAttribute('aria-expanded', String(c.id === state.open));
       var img = el('img', 'photo'); img.src = 'photos/' + c.id + '.jpg'; img.alt = c.name; img.loading = 'lazy';
-      img.onerror = function () { img.removeAttribute('src'); };
+      img.onerror = function () { photoFallback(img, c); };
       card.append(img);
       if (c.qty > 1) card.append(el('span', 'qty', '×' + c.qty));
       card.append(el('div', 'name', c.name), el('div', 'meta', [c.set, c.number].filter(Boolean).join(' · ')));
@@ -437,6 +473,7 @@
   function detail(c) {
     var box = el('div', 'detail');
     var img = el('img', 'photo'); img.src = 'photos/' + c.id + '.jpg'; img.alt = c.name;
+    img.onerror = function () { photoFallback(img, c); };
     var body = el('div'); body.style.minWidth = '0';
     body.append(el('h2', null, c.name), el('div', 'meta', [c.set, c.number, c.finish].filter(Boolean).join(' · ')));
     var dl = el('dl', 'facts');
@@ -826,6 +863,114 @@
     document.getElementById(kind === 'energy' ? 'echips' : 'pickbar').scrollIntoView({ block: 'start', behavior: 'smooth' });
   }
   document.getElementById('pickbar-clear').addEventListener('click', function () { state.energy = null; state.artist = null; render(); });
+
+  // A new card has no photo in the site yet, so show its official picture until one is added.
+  function photoFallback(img, c) {
+    if (c.image && img.getAttribute('src') !== c.image) { img.src = c.image; return; }
+    img.onerror = null; img.removeAttribute('src');
+  }
+
+  // ---- Add cards: take pictures, send them to the vault inbox, then mark the batch finished. ----
+  (function () {
+    var $ = function (id) { return document.getElementById(id); };
+    var box = $('add'), fileIn = $('add-file'), msg = $('add-msg'), thumbs = $('add-thumbs');
+    var passStep = $('add-pass-step'), passIn = $('add-pass');
+    var batch = null, sent = 0, busy = 0;
+    var store = {
+      get: function (k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } },
+      set: function (k, v) { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch (e) {} }
+    };
+    function say(t, cls) { msg.textContent = t; msg.className = 'add-msg' + (cls ? ' ' + cls : ''); }
+    function call(body) {
+      body.passcode = savedPass() || passIn.value.trim();
+      return fetch(HELPER_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) })
+        .then(function (r) { return r.json(); });
+    }
+    function refresh() {
+      var have = sent > 0;
+      passStep.hidden = !!savedPass();
+      $('add-shoot').hidden = have;
+      $('add-more').hidden = !have;
+      $('add-finish').hidden = !have;
+      $('add-more').disabled = $('add-finish').disabled = $('add-shoot').disabled = busy > 0;
+    }
+    function open() {
+      batch = store.get('vaultBatch');
+      sent = Number(store.get('vaultBatchCount') || 0);
+      if (!batch) { sent = 0; thumbs.replaceChildren(); }
+      if (sent && !thumbs.children.length) say('You have ' + sent + ' picture' + (sent > 1 ? 's' : '') + ' waiting. Add more or tap Finished.');
+      else if (!sent) say('');
+      box.hidden = false; document.body.style.overflow = 'hidden'; refresh();
+      if (!savedPass()) setTimeout(function () { passIn.focus(); }, 50);
+    }
+    function close() { box.hidden = true; document.body.style.overflow = ''; }
+    function shrink(file) {
+      return new Promise(function (resolve, reject) {
+        var url = URL.createObjectURL(file), im = new Image();
+        im.onload = function () {
+          var max = 1600, w = im.naturalWidth, h = im.naturalHeight, k = Math.min(1, max / Math.max(w, h));
+          var cv = document.createElement('canvas'); cv.width = Math.round(w * k); cv.height = Math.round(h * k);
+          cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height);
+          URL.revokeObjectURL(url); resolve(cv.toDataURL('image/jpeg', 0.85));
+        };
+        im.onerror = function () { URL.revokeObjectURL(url); reject(new Error('read')); };
+        im.src = url;
+      });
+    }
+    function upload(file) {
+      var tile = el('div', 'add-thumb'), pic = el('img'), tag = el('span', null, '…');
+      pic.alt = 'Card picture'; tile.append(pic, tag); thumbs.append(tile);
+      busy++; refresh(); say('Sending…');
+      return shrink(file).then(function (dataUrl) {
+        pic.src = dataUrl;
+        return call({ action: 'uploadPhoto', batch: batch, image: dataUrl });
+      }).then(function (res) {
+        if (res && res.ok) {
+          sent++; store.set('vaultBatchCount', String(sent)); tag.textContent = '✓';
+          if (!savedPass()) keepPass(passIn.value.trim());
+        } else {
+          tile.remove();
+          if (res && /passcode/i.test(res.error || '')) { keepPass(''); passIn.value = ''; }
+          throw new Error((res && res.error) || 'That picture didn’t send.');
+        }
+      }).catch(function (err) {
+        if (tile.parentNode) tile.remove();
+        say(err.message === 'read' ? 'Couldn’t open that picture. Try taking it again.' : /fetch|network|load/i.test(err.message) ? 'Couldn’t reach the vault. Check your internet and try again.' : err.message, 'bad');
+        throw err;
+      }).finally(function () { busy--; refresh(); });
+    }
+    function pick() {
+      if (!savedPass() && !passIn.value.trim()) { say('Type the family passcode first.', 'bad'); passIn.focus(); return; }
+      if (!batch) { batch = 'B' + new Date().toISOString().slice(0, 10).replace(/-/g, '') + '-' + Math.random().toString(36).slice(2, 7); store.set('vaultBatch', batch); }
+      fileIn.value = ''; fileIn.click();
+    }
+    fileIn.addEventListener('change', function () {
+      var files = Array.prototype.slice.call(fileIn.files || []);
+      if (!files.length) return;
+      files.reduce(function (p, f) { return p.then(function () { return upload(f); }); }, Promise.resolve())
+        .then(function () { say(sent === 1 ? 'Got it! Add more cards, or tap Finished.' : 'Got ' + sent + ' pictures! Add more cards, or tap Finished.', 'ok'); })
+        .catch(function () {});
+    });
+    $('add-open').addEventListener('click', open);
+    $('add-close').addEventListener('click', close);
+    box.addEventListener('click', function (e) { if (e.target === box) close(); });
+    $('add-shoot').addEventListener('click', pick);
+    $('add-more').addEventListener('click', pick);
+    $('add-finish').addEventListener('click', function () {
+      busy++; refresh(); say('Sending to the vault…');
+      call({ action: 'finishBatch', batch: batch }).then(function (res) {
+        if (!res || !res.ok) throw new Error((res && res.error) || 'That didn’t work. Try again.');
+        var n = sent;
+        batch = null; sent = 0; store.set('vaultBatch', ''); store.set('vaultBatchCount', '');
+        thumbs.replaceChildren();
+        say('All done! Your ' + (n === 1 ? 'card' : n + ' pictures') + ' will show up in the vault with prices within about an hour.', 'ok');
+      }).catch(function (err) {
+        say(/fetch|network|load/i.test(err.message) ? 'Couldn’t reach the vault. Check your internet and try again.' : err.message, 'bad');
+      }).finally(function () { busy--; refresh(); });
+    });
+    passIn.addEventListener('keydown', function (e) { if (e.key === 'Enter') pick(); });
+  })();
+
   var lastW = window.innerWidth;
   window.addEventListener('resize', function () { if (Math.abs(window.innerWidth - lastW) > 40) { lastW = window.innerWidth; render(); renderCharts(); } });
 })();
