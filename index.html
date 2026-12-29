@@ -257,7 +257,7 @@
       </article>
     </div>
    </section>
-    <footer>Prices are Near Mint market prices, checked on the 1st and 15th of each month. Site version 12.</footer>
+    <footer>Prices are Near Mint market prices, checked on the 1st and 15th of each month. Site version 13.</footer>
   </div>
 </main>
 
@@ -265,8 +265,8 @@
   <div class="add-sheet">
     <div class="add-top"><h2 id="add-title">Add cards</h2><button class="add-x" type="button" id="add-close">Close</button></div>
     <div id="add-pass-step" hidden>
-      <p style="margin-bottom:10px">Type the family passcode. This phone will remember it.</p>
-      <input class="add-pass" id="add-pass" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Family passcode" style="width:100%;box-sizing:border-box">
+      <p style="margin-bottom:10px">Type the family passcode once. This phone will remember it after that.</p>
+      <div style="display:flex;gap:8px"><input class="add-pass" id="add-pass" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Family passcode" style="flex:1;min-width:0;box-sizing:border-box"><button class="add-big" type="button" id="add-unlock" style="padding:12px 18px">Unlock</button></div>
     </div>
     <p id="add-help">Take a picture of a card, or a whole binder page. Lay it flat in good light.</p>
     <div class="add-thumbs" id="add-thumbs"></div>
@@ -890,6 +890,7 @@
       var have = sent > 0;
       passStep.hidden = !!savedPass();
       $('add-shoot').hidden = have;
+      $('add-unlock').disabled = busy > 0;
       $('add-more').hidden = !have;
       $('add-finish').hidden = !have;
       $('add-more').disabled = $('add-finish').disabled = $('add-shoot').disabled = busy > 0;
@@ -940,7 +941,7 @@
       }).finally(function () { busy--; refresh(); });
     }
     function pick() {
-      if (!savedPass() && !passIn.value.trim()) { say('Type the family passcode first.', 'bad'); passIn.focus(); return; }
+      if (!savedPass()) { say('Type the family passcode and tap Unlock first.', 'bad'); passIn.focus(); return; }
       if (!batch) { batch = 'B' + new Date().toISOString().slice(0, 10).replace(/-/g, '') + '-' + Math.random().toString(36).slice(2, 7); store.set('vaultBatch', batch); }
       fileIn.value = ''; fileIn.click();
     }
@@ -968,7 +969,19 @@
         say(/fetch|network|load/i.test(err.message) ? 'Couldn’t reach the vault. Check your internet and try again.' : err.message, 'bad');
       }).finally(function () { busy--; refresh(); });
     });
-    passIn.addEventListener('keydown', function (e) { if (e.key === 'Enter') pick(); });
+    // Check the passcode right away and save it on this phone, so it never has to be typed again.
+    function unlock() {
+      var code = passIn.value.trim();
+      if (!code) { say('Type the family passcode first.', 'bad'); passIn.focus(); return; }
+      busy++; refresh(); say('Checking…');
+      call({ action: 'checkPasscode' }).then(function (res) {
+        if (res && res.ok) { keepPass(code); passIn.value = ''; passIn.blur(); say('Unlocked! This phone will remember the passcode.', 'ok'); }
+        else { keepPass(''); say((res && res.error) || 'That passcode is not right.', 'bad'); }
+      }).catch(function () { say('Couldn’t reach the vault. Check your internet and try again.', 'bad'); })
+        .finally(function () { busy--; refresh(); });
+    }
+    $('add-unlock').addEventListener('click', unlock);
+    passIn.addEventListener('keydown', function (e) { if (e.key === 'Enter') unlock(); });
   })();
 
   var lastW = window.innerWidth;
