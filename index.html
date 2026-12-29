@@ -105,6 +105,10 @@
   .card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .photo { width: 100%; aspect-ratio: 5 / 7; object-fit: cover; border-radius: 8px; background: var(--line); display: block; }
   .name { font-weight: 600; font-size: 14px; line-height: 1.25; overflow-wrap: anywhere; }
+  .slab { position: absolute; top: 14px; left: 14px; font-size: 12px; font-weight: 800; padding: 3px 8px; border-radius: 6px; background: #c8102e; color: #fff; letter-spacing: .02em; box-shadow: 0 1px 3px rgba(0,0,0,.3); }
+  .grade-pick { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .grade-pick select, .grade-pick input { font: inherit; font-size: 16px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); }
+  .grade-pick input { width: 9em; }
   .meta { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
   .row { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; margin-top: auto; }
   .price { font-family: var(--font-display); font-weight: 700; font-size: 19px; font-variant-numeric: tabular-nums; }
@@ -257,7 +261,7 @@
       </article>
     </div>
    </section>
-    <footer>Prices are Near Mint market prices, checked on the 1st and 15th of each month. Site version 13.</footer>
+    <footer>Prices are Near Mint market prices, checked on the 1st and 15th of each month. Site version 14.</footer>
   </div>
 </main>
 
@@ -329,7 +333,7 @@
       if (pct == null) pct = baseline ? change / baseline * 100 : 0;
       else if (Math.abs(pct) <= 5 && c[15] && typeof c[15].v === 'number' && String(c[15].f || '').indexOf('%') >= 0) pct = c[15].v * 100;
       cards.push({ id: id, name: txt(c[1]) || id, qty: num(c[3]) || 1, set: txt(c[4]), number: txt(c[5]), finish: txt(c[6]), condition: txt(c[7]),
-        page: num(c[8]), slot: num(c[9]), added: txt(c[10]), paidText: txt(c[12]).trim(), paidNum: num(c[12]), baseline: baseline, current: current, change: change, pct: pct, basis: txt(c[19]), image: txt(c[18]).trim(), energy: energyName(txt(c[20])), artist: txt(c[21]).trim() });
+        page: num(c[8]), slot: num(c[9]), added: txt(c[10]), paidText: txt(c[12]).trim(), paidNum: num(c[12]), baseline: baseline, current: current, change: change, pct: pct, basis: txt(c[19]), image: txt(c[18]).trim(), energy: energyName(txt(c[20])), artist: txt(c[21]).trim(), grader: txt(c[22]).trim(), grade: txt(c[23]).trim(), cert: txt(c[24]).trim() });
     });
     render(); if (window.vaultRenderCharts) window.vaultRenderCharts();
   });
@@ -428,6 +432,7 @@
       img.onerror = function () { photoFallback(img, c); };
       card.append(img);
       if (c.qty > 1) card.append(el('span', 'qty', '×' + c.qty));
+      if (isGraded(c)) card.append(el('span', 'slab', gradeLabel(c)));
       card.append(el('div', 'name', c.name), el('div', 'meta', [c.set, c.number].filter(Boolean).join(' · ')));
       var row = el('div', 'row'); row.append(el('span', 'price', money(c.current)), el('span', 'pill ' + tone(c.change), signedPct(c.pct)));
       card.append(row);
@@ -762,9 +767,15 @@
   var savedPass = function () { try { return localStorage.getItem('vaultPass') || ''; } catch (e) { return ''; } };
   var keepPass = function (v) { try { localStorage.setItem('vaultPass', v); } catch (e) {} };
 
+  var GRADERS = ['PSA', 'Beckett', 'CGC', 'TAG', 'SGC', 'Other'];
+  var GRADES = ['10', '9.5', '9', '8.5', '8', '7.5', '7', '6.5', '6', '5.5', '5', '4', '3', '2', '1'];
+  function isGraded(c) { return c.condition === 'Graded' && c.grader && c.grade; }
+  function gradeLabel(c) { return c.grader + ' ' + c.grade; }
+  function condLabel(c) { return isGraded(c) ? gradeLabel(c) + ' (graded, in a slab)' + (c.cert ? ' · cert ' + c.cert : '') : (c.condition || 'Near Mint'); }
+
   function conditionRow(dl, c) {
     var dd = el('dd'); var row = el('div', 'cond-row');
-    var label = el('span', null, c.condition || 'Near Mint');
+    var label = el('span', null, condLabel(c));
     var btn = el('button', 'cond-edit', 'Change condition'); btn.type = 'button';
     row.append(label, btn); dd.append(row);
     dl.append(el('dt', null, 'Condition'), dd);
@@ -773,44 +784,64 @@
       if (panel) { panel.remove(); panel = null; return; }
       panel = el('div', 'cond-panel');
       var pick = c.condition || 'Near Mint';
+      var grader = c.grader || 'PSA', grade = c.grade || '10';
       panel.append(el('p', null, 'How does this card look?'));
       var opts = el('div', 'cond-options');
       var hint = el('p');
+      var slabBox = el('div', 'grade-pick');
+      var gSel = el('select'); gSel.setAttribute('aria-label', 'Who graded it');
+      GRADERS.forEach(function (g) { var o = el('option', null, g); o.value = g; gSel.append(o); }); gSel.value = grader;
+      var nSel = el('select'); nSel.setAttribute('aria-label', 'Grade on the label');
+      GRADES.forEach(function (g) { var o = el('option', null, 'Grade ' + g); o.value = g; nSel.append(o); }); nSel.value = grade;
+      var certIn = el('input'); certIn.placeholder = 'Cert # (optional)'; certIn.inputMode = 'numeric'; certIn.value = c.cert || ''; certIn.setAttribute('aria-label', 'Cert number from the label (optional)');
+      gSel.onchange = function () { grader = gSel.value; }; nSel.onchange = function () { grade = nSel.value; };
+      slabBox.append(gSel, nSel, certIn);
+      var all = CONDITIONS.concat([['Graded', 'sealed in a plastic case (a slab) with a grade on the label']]);
       var drawOpts = function () {
         opts.replaceChildren();
-        CONDITIONS.forEach(function (o) {
-          var b = el('button', 'cond-opt' + (o[0] === pick ? ' on' : ''), o[0]); b.type = 'button';
+        all.forEach(function (o) {
+          var name = o[0] === 'Graded' ? '🏆 Graded (in a slab)' : o[0];
+          var b = el('button', 'cond-opt' + (o[0] === pick ? ' on' : ''), name); b.type = 'button';
           b.setAttribute('aria-pressed', String(o[0] === pick));
           b.onclick = function () { pick = o[0]; drawOpts(); };
           opts.append(b);
-          if (o[0] === pick) hint.textContent = o[0] + ': ' + o[1] + '.';
+          if (o[0] === pick) hint.textContent = (o[0] === 'Graded' ? 'Graded' : o[0]) + ': ' + o[1] + '.' + (o[0] === 'Graded' ? ' Pick who graded it and the number on the label.' : '');
         });
+        slabBox.hidden = pick !== 'Graded';
       };
       drawOpts();
       var line = el('div', 'cond-line');
-      var pass = el('input', 'cond-pass'); pass.type = 'password'; pass.placeholder = 'Family secret word'; pass.autocomplete = 'off';
-      pass.setAttribute('aria-label', 'Family secret word'); pass.value = savedPass();
+      var pass = el('input', 'cond-pass'); pass.type = 'password'; pass.placeholder = 'Family passcode'; pass.autocomplete = 'off';
+      pass.setAttribute('aria-label', 'Family passcode'); pass.value = savedPass(); pass.hidden = !!savedPass();
       var save = el('button', 'cond-save', 'Save'); save.type = 'button';
       line.append(pass, save);
       var msg = el('div', 'cond-msg'); msg.setAttribute('role', 'status');
       save.onclick = function () {
-        if (!pass.value) { msg.className = 'cond-msg bad'; msg.textContent = 'Type the family secret word first.'; return; }
-        if (pick === (c.condition || 'Near Mint')) { msg.className = 'cond-msg'; msg.textContent = 'That’s already its condition.'; return; }
+        var code = savedPass() || pass.value.trim();
+        if (!code) { pass.hidden = false; msg.className = 'cond-msg bad'; msg.textContent = 'Type the family passcode first.'; return; }
+        var cert = certIn.value.trim();
+        if (pick === (c.condition || 'Near Mint') && (pick !== 'Graded' || (grader === c.grader && grade === c.grade && cert === (c.cert || '')))) { msg.className = 'cond-msg'; msg.textContent = 'That’s already its condition.'; return; }
         save.disabled = true; msg.className = 'cond-msg'; msg.textContent = 'Saving…';
-        fetch(HELPER_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({ action: 'setCondition', id: c.id, condition: pick, passcode: pass.value }) })
+        var body = { action: 'setCondition', id: c.id, condition: pick, passcode: code };
+        if (pick === 'Graded') { body.grader = grader; body.grade = grade; body.cert = cert; }
+        fetch(HELPER_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) })
           .then(function (r) { return r.json(); })
           .then(function (res) {
             save.disabled = false;
-            if (!res.ok) { msg.className = 'cond-msg bad'; msg.textContent = res.error || 'That didn’t save. Try again.'; return; }
-            keepPass(pass.value);
-            c.condition = pick; label.textContent = pick;
+            if (!res.ok) {
+              if (/passcode/i.test(res.error || '')) { keepPass(''); pass.value = ''; pass.hidden = false; }
+              msg.className = 'cond-msg bad'; msg.textContent = res.error || 'That didn’t save. Try again.'; return;
+            }
+            keepPass(code); pass.hidden = true;
+            c.condition = pick;
+            if (pick === 'Graded') { c.grader = grader; c.grade = grade; c.cert = cert; } else { c.grader = c.grade = c.cert = ''; }
+            label.textContent = condLabel(c);
             msg.className = 'cond-msg ok';
             msg.textContent = 'Saved! The price updates at the next price check (the 1st or 15th).';
           })
           .catch(function () { save.disabled = false; msg.className = 'cond-msg bad'; msg.textContent = 'Couldn’t reach the vault. Check your internet and try again.'; });
       };
-      panel.append(opts, hint, line, msg);
+      panel.append(opts, hint, slabBox, line, msg);
       dl.after(panel);
     };
   }
