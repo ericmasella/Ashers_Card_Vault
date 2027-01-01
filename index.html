@@ -158,6 +158,10 @@
   .charts-intro { margin: 0; color: var(--muted); max-width: 70ch; }
   .charts-intro b { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
   .note-small { font-size: 12px; color: var(--muted); margin: 8px 0 0; }
+  .catsw { display: inline-flex; align-self: flex-start; gap: 4px; padding: 4px; border-radius: 999px; background: rgba(255,255,255,.12); }
+  .catsw button { font: inherit; font-size: 15px; font-weight: 600; padding: 8px 14px; border: 0; border-radius: 999px; background: transparent; color: var(--band-ink); cursor: pointer; }
+  .catsw button.on { background: var(--accent); color: #141a2e; }
+  .sflag { display: inline-block; font-size: 11px; font-weight: 800; padding: 1px 6px; border-radius: 4px; margin-left: 4px; vertical-align: 1px; background: var(--chip-on); color: var(--chip-on-ink); }
   .addbtn { align-self: flex-start; font: inherit; font-weight: 700; font-size: 16px; padding: 12px 20px; border-radius: 999px; border: 0; background: var(--accent); color: #141a2e; cursor: pointer; }
   .add-wrap { position: fixed; inset: 0; z-index: 50; background: rgba(8, 12, 28, .55); display: flex; align-items: flex-end; justify-content: center; }
   .add-sheet { width: 100%; max-width: 560px; max-height: 92vh; overflow-y: auto; background: var(--panel); color: var(--ink); border-radius: 20px 20px 0 0; padding: 20px 16px calc(20px + env(safe-area-inset-bottom, 0px)); display: flex; flex-direction: column; gap: 14px; }
@@ -191,9 +195,10 @@
 <header class="band">
   <div class="wrap">
     <div>
-      <p class="kicker">Pokémon collection</p>
+      <p class="kicker" id="kicker">Card collection</p>
       <h1>Asher's Card Vault</h1>
     </div>
+    <div class="catsw" id="catsw" role="group" aria-label="Which cards to show" hidden></div>
     <p class="lede" id="lede">Loading the vault…</p>
     <div class="tiles">
       <div class="tile"><span class="tile-label">Worth now</span><span class="tile-value" id="t-now">—</span><span class="tile-sub" id="t-start">&nbsp;</span></div>
@@ -261,7 +266,7 @@
       </article>
     </div>
    </section>
-    <footer>Prices are Near Mint market prices, checked on the 1st and 15th of each month. Site version 14.</footer>
+    <footer>Prices are Near Mint market prices, checked on the 1st and 15th of each month. Site version 15.</footer>
   </div>
 </main>
 
@@ -285,7 +290,7 @@
 <script>
 (function () {
   var SHEET = '1byMsFsNUrkBGQwuXfRSl6G1jSsZx4cwTaWSBVsp0N3E';
-  var state = { q: '', sort: 'binder', filter: 'all', open: null, set: null, energy: null, artist: null };
+  var state = { q: '', sort: 'binder', filter: 'all', open: null, set: null, energy: null, artist: null, cat: 'all', sport: null };
   var cards = null, history = [], failed = false;
 
   var money = function (v) { return '$' + Math.abs(v || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
@@ -300,6 +305,13 @@
   };
   var txt = function (cell) { return !cell ? '' : cell.f != null ? String(cell.f) : cell.v == null ? '' : String(cell.v); };
   var el = function (tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+
+  // Sports cards live in the same vault; the switch at the top picks All, Pokémon or Sports.
+  var SPORTS = [['Baseball','⚾'],['Basketball','🏀'],['Football','🏈'],['Hockey','🏒'],['Soccer','⚽'],['Other','🏆']];
+  function sportName(t) { t = String(t || '').trim().toLowerCase(); if (!t) return ''; for (var i = 0; i < SPORTS.length; i++) if (SPORTS[i][0].toLowerCase() === t) return SPORTS[i][0]; return t.replace(/^./, function (x) { return x.toUpperCase(); }); }
+  function sportLabel(n) { for (var i = 0; i < SPORTS.length; i++) if (SPORTS[i][0] === n) return SPORTS[i][1] + ' ' + n; return '🏆 ' + n; }
+  function yes(cell) { return /^(y|yes|true|x|rc|auto|✓)/i.test(txt(cell).trim()); }
+  function pool() { return !cards ? [] : state.cat === 'all' ? cards : cards.filter(function (c) { return c.cat === state.cat; }); }
 
   // Energy types, in the order the buttons show them.
   var ENERGIES = [['Grass','🌿'],['Fire','🔥'],['Water','💧'],['Lightning','⚡'],['Psychic','🔮'],['Fighting','👊'],['Darkness','🌑'],['Metal','⚙️'],['Dragon','🐉'],['Colorless','⭐'],['Trainer','🎒']];
@@ -333,7 +345,8 @@
       if (pct == null) pct = baseline ? change / baseline * 100 : 0;
       else if (Math.abs(pct) <= 5 && c[15] && typeof c[15].v === 'number' && String(c[15].f || '').indexOf('%') >= 0) pct = c[15].v * 100;
       cards.push({ id: id, name: txt(c[1]) || id, qty: num(c[3]) || 1, set: txt(c[4]), number: txt(c[5]), finish: txt(c[6]), condition: txt(c[7]),
-        page: num(c[8]), slot: num(c[9]), added: txt(c[10]), paidText: txt(c[12]).trim(), paidNum: num(c[12]), baseline: baseline, current: current, change: change, pct: pct, basis: txt(c[19]), image: txt(c[18]).trim(), energy: energyName(txt(c[20])), artist: txt(c[21]).trim(), grader: txt(c[22]).trim(), grade: txt(c[23]).trim(), cert: txt(c[24]).trim() });
+        page: num(c[8]), slot: num(c[9]), added: txt(c[10]), paidText: txt(c[12]).trim(), paidNum: num(c[12]), baseline: baseline, current: current, change: change, pct: pct, basis: txt(c[19]), image: txt(c[18]).trim(), energy: energyName(txt(c[20])), artist: txt(c[21]).trim(), grader: txt(c[22]).trim(), grade: txt(c[23]).trim(), cert: txt(c[24]).trim(),
+        cat: /sport/i.test(txt(c[25])) ? 'sports' : 'pokemon', sport: sportName(txt(c[26])), team: txt(c[27]).trim(), year: txt(c[28]).trim(), rookie: yes(c[29]), auto: yes(c[30]), numbered: txt(c[31]).trim() });
     });
     render(); if (window.vaultRenderCharts) window.vaultRenderCharts();
   });
@@ -356,11 +369,13 @@
       if (state.filter === 'up' && !(c.change > 0.004)) return false;
       if (state.filter === 'down' && !(c.change < -0.004)) return false;
       if (state.filter === 'foreign' && !c.basis) return false;
+      if (state.cat !== 'all' && c.cat !== state.cat) return false;
+      if (state.sport && c.sport !== state.sport) return false;
       if (state.set && c.set !== state.set) return false;
       if (state.energy && c.energy !== state.energy) return false;
       if (state.artist && c.artist !== state.artist) return false;
       if (!words.length) return true;
-      var hay = norm([c.name, c.set, c.number, c.finish, c.basis, c.page ? 'page ' + c.page : ''].join(' '));
+      var hay = norm([c.name, c.set, c.number, c.finish, c.basis, c.team, c.year, c.sport, c.rookie ? 'rookie rc' : '', c.auto ? 'auto autograph' : '', c.page ? 'page ' + c.page : ''].join(' '));
       return words.every(function (w) { return hay.indexOf(w) >= 0; });
     });
     var by = {
@@ -389,7 +404,8 @@
     if (!cards) return;
 
     var count = 0, base = 0, now = 0;
-    cards.forEach(function (c) { count += c.qty; base += (c.baseline || 0) * c.qty; now += (c.current || 0) * c.qty; });
+    var P = pool();
+    P.forEach(function (c) { count += c.qty; base += (c.baseline || 0) * c.qty; now += (c.current || 0) * c.qty; });
     var chg = now - base, pct = base ? chg / base * 100 : 0;
     var checks = history.filter(function (h) { return h.type === 'Check' && !isNaN(h.date); }).sort(function (a, b) { return b.date - a.date; });
     var last = checks.length ? checks[0].date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : null;
@@ -401,10 +417,11 @@
 
     setText('t-now', money(now)); setText('t-start', 'Started at ' + money(base));
     setText('t-chg', signedMoney(chg), chg > 0.004 ? 'pos' : chg < -0.004 ? 'neg' : ''); setText('t-pct', signedPct(pct));
-    var top = cards.slice().sort(function (a, b) { return (b.current || 0) - (a.current || 0); })[0];
-    var gain = cards.slice().sort(function (a, b) { return (b.change || 0) - (a.change || 0); })[0];
-    if (top) { setText('t-top', money(top.current)); setText('t-top-name', top.name); }
-    if (gain) { setText('t-gain', signedMoney(gain.change), gain.change > 0.004 ? 'pos' : ''); setText('t-gain-name', gain.name); }
+    var top = P.slice().sort(function (a, b) { return (b.current || 0) - (a.current || 0); })[0];
+    var gain = P.slice().sort(function (a, b) { return (b.change || 0) - (a.change || 0); })[0];
+    setText('t-top', top ? money(top.current) : '—'); setText('t-top-name', top ? top.name : '\u00a0');
+    setText('t-gain', gain ? signedMoney(gain.change) : '—', gain && gain.change > 0.004 ? 'pos' : ''); setText('t-gain-name', gain ? gain.name : '\u00a0');
+    renderCatSwitch();
 
     var list = visible();
     // Hold the grid's height and the scroll position while it is rebuilt, so the page doesn't jump to the top.
@@ -419,7 +436,7 @@
     if (state.energy) pt.append('Showing ', el('b', null, energyLabel(state.energy)), ' cards');
     if (state.energy && state.artist) pt.append(', ');
     if (state.artist) pt.append(state.energy ? 'drawn by ' : 'Showing cards drawn by ', el('b', null, state.artist));
-    document.getElementById('count').textContent = list.length === cards.length ? 'Showing all ' + list.length + ' cards. Tap a card for details.' : 'Showing ' + list.length + ' of ' + cards.length + ' cards.';
+    document.getElementById('count').textContent = list.length === P.length ? 'Showing all ' + list.length + ' cards. Tap a card for details.' : 'Showing ' + list.length + ' of ' + P.length + ' cards.';
     grid.replaceChildren();
     if (!list.length) { grid.append(el('p', 'msg', 'No cards match. Try another search or filter.')); grid.style.minHeight = ''; fromSearch = false; return; }
     var cols = Math.max(1, Math.floor((grid.clientWidth + 12) / 162));
@@ -433,7 +450,9 @@
       card.append(img);
       if (c.qty > 1) card.append(el('span', 'qty', '×' + c.qty));
       if (isGraded(c)) card.append(el('span', 'slab', gradeLabel(c)));
-      card.append(el('div', 'name', c.name), el('div', 'meta', [c.set, c.number].filter(Boolean).join(' · ')));
+      var nm = el('div', 'name', c.name);
+      if (c.cat === 'sports') { if (c.rookie) nm.append(el('span', 'sflag', 'RC')); if (c.auto) nm.append(el('span', 'sflag', 'AUTO')); if (c.numbered) nm.append(el('span', 'sflag', c.numbered)); }
+      card.append(nm, el('div', 'meta', c.cat === 'sports' ? [c.year && c.set.indexOf(c.year) < 0 ? c.year : '', c.set, c.number ? '#' + c.number.replace(/^#/, '') : ''].filter(Boolean).join(' · ') : [c.set, c.number].filter(Boolean).join(' · ')));
       var row = el('div', 'row'); row.append(el('span', 'price', money(c.current)), el('span', 'pill ' + tone(c.change), signedPct(c.pct)));
       card.append(row);
       card.onclick = function () { toggleCard(c, card); };
@@ -488,6 +507,18 @@
       setBtn.setAttribute('aria-label', 'Show all cards from ' + c.set);
       setBtn.onclick = function () { showSet(c.set); };
       var sdd = el('dd'); sdd.append(setBtn); dl.append(el('dt', null, 'Set'), sdd);
+    }
+    if (c.cat === 'sports') {
+      if (c.sport) {
+        var spBtn = el('button', 'setlink', sportLabel(c.sport)); spBtn.type = 'button';
+        spBtn.setAttribute('aria-label', 'Show all ' + c.sport + ' cards');
+        spBtn.onclick = function () { closeDetail(); state.cat = 'sports'; state.sport = c.sport; state.set = null; state.energy = null; state.artist = null; state.q = ''; document.getElementById('search').value = ''; render(); document.getElementById('echips').scrollIntoView({ block: 'start', behavior: 'smooth' }); };
+        var spdd = el('dd'); spdd.append(spBtn); dl.append(el('dt', null, 'Sport'), spdd);
+      }
+      if (c.team) add('Team', c.team);
+      if (c.year) add('Year', c.year);
+      var extras = [c.rookie ? 'Rookie card (RC)' : '', c.auto ? 'Autographed' : '', c.numbered ? 'Numbered ' + c.numbered : ''].filter(Boolean);
+      if (extras.length) add('Special', extras.join(' · '));
     }
     if (c.energy) {
       var eBtn = el('button', 'setlink', energyLabel(c.energy)); eBtn.type = 'button';
@@ -598,7 +629,7 @@
     var dates = Object.keys(days).map(Number).sort(function (a, b) { return a - b; });
     return dates.map(function (t) {
       var worth = 0, start = 0, count = 0;
-      cards.forEach(function (c) {
+      pool().forEach(function (c) {
         var rows = byCard[c.id]; if (!rows || rows[0].t > t) return;
         var price = rows[0].p;
         for (var i = 0; i < rows.length && rows[i].t <= t; i++) price = rows[i].p;
@@ -688,7 +719,7 @@
   // Horizontal bars for the biggest gainers and drops, labels printed so it reads without hovering.
   function moversChart(box) {
     box.replaceChildren();
-    var rows = cards.map(function (c) { return { name: c.name, v: (c.change || 0) * c.qty }; }).filter(function (r) { return Math.abs(r.v) >= 0.01; });
+    var rows = pool().map(function (c) { return { name: c.name, v: (c.change || 0) * c.qty }; }).filter(function (r) { return Math.abs(r.v) >= 0.01; });
     var ups = rows.filter(function (r) { return r.v > 0; }).sort(function (a, b) { return b.v - a.v; }).slice(0, 5);
     var downs = rows.filter(function (r) { return r.v < 0; }).sort(function (a, b) { return a.v - b.v; }).slice(0, 5);
     var list = ups.concat(downs);
@@ -861,8 +892,10 @@
   // Energy buttons above the cards, each with how many cards have that energy.
   function renderEnergyRow() {
     var row = document.getElementById('echips');
+    if (state.cat === 'sports') return renderSportRow(row);
     var counts = {};
-    cards.forEach(function (c) { if (c.energy) counts[c.energy] = (counts[c.energy] || 0) + 1; });
+    var P = cards.filter(function (c) { return c.cat === 'pokemon'; });
+    P.forEach(function (c) { if (c.energy) counts[c.energy] = (counts[c.energy] || 0) + 1; });
     var names = ENERGIES.map(function (e) { return e[0]; }).filter(function (n) { return counts[n]; });
     Object.keys(counts).forEach(function (n) { if (names.indexOf(n) < 0) names.push(n); });
     row.hidden = !names.length;
@@ -875,10 +908,48 @@
       b.onclick = function () { state.energy = value; state.open = null; render(); };
       row.append(b);
     };
-    make('All energies', cards.length, null);
+    make('All energies', P.length, null);
     names.forEach(function (n) { make(energyLabel(n), counts[n], n); });
     row.scrollLeft = keepX;
   }
+
+  function renderSportRow(row) {
+    var counts = {};
+    cards.forEach(function (c) { if (c.cat === 'sports' && c.sport) counts[c.sport] = (counts[c.sport] || 0) + 1; });
+    var names = SPORTS.map(function (e) { return e[0]; }).filter(function (n) { return counts[n]; });
+    Object.keys(counts).forEach(function (n) { if (names.indexOf(n) < 0) names.push(n); });
+    row.hidden = !names.length; row.replaceChildren();
+    var total = cards.filter(function (c) { return c.cat === 'sports'; }).length;
+    var make = function (label, n, value) {
+      var b = el('button', 'echip' + (state.sport === value ? ' on' : ''), label); b.type = 'button';
+      b.setAttribute('aria-pressed', String(state.sport === value)); b.append(el('span', 'n', String(n)));
+      b.onclick = function () { state.sport = value; state.open = null; render(); };
+      row.append(b);
+    };
+    make('All sports', total, null);
+    names.forEach(function (n) { make(sportLabel(n), counts[n], n); });
+  }
+
+  // All / Pokémon / Sports switch at the top. It only shows once there is at least one sports card.
+  function renderCatSwitch() {
+    var box = document.getElementById('catsw');
+    var hasSports = cards.some(function (c) { return c.cat === 'sports'; });
+    box.hidden = !hasSports;
+    document.getElementById('kicker').textContent = !hasSports || state.cat === 'pokemon' ? 'Pokémon collection' : state.cat === 'sports' ? 'Sports card collection' : 'Pokémon and sports cards';
+    if (!hasSports) return;
+    box.replaceChildren();
+    [['all', 'All'], ['pokemon', '⚡ Pokémon'], ['sports', '🏆 Sports']].forEach(function (o) {
+      var b = el('button', state.cat === o[0] ? 'on' : '', o[1]); b.type = 'button'; b.setAttribute('aria-pressed', String(state.cat === o[0]));
+      b.onclick = function () {
+        if (state.cat === o[0]) return;
+        state.cat = o[0]; state.sport = null; state.energy = null; state.artist = null; state.set = null; state.open = null;
+        try { localStorage.setItem('vaultCat', o[0]); } catch (e) {}
+        render(); renderCharts();
+      };
+      box.append(b);
+    });
+  }
+  try { var savedCat = localStorage.getItem('vaultCat'); if (savedCat === 'pokemon' || savedCat === 'sports') state.cat = savedCat; } catch (e) {}
 
   // Tapping Energy or Artist in a card's pop-up closes it and shows only the matching cards.
   function showPick(kind, value) {
