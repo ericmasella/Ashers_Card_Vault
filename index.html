@@ -222,6 +222,8 @@
         <option value="drop">Biggest drop</option>
         <option value="name">Name A to Z</option>
         <option value="set">Set name A to Z</option>
+        <option value="newest">Year: newest first</option>
+        <option value="oldest">Year: oldest first</option>
       </select>
     </div>
     <div class="chips" role="group" aria-label="Show">
@@ -266,7 +268,7 @@
       </article>
     </div>
    </section>
-    <footer>Prices are Near Mint market prices, checked on the 1st and 15th of each month. Site version 15.</footer>
+    <footer>Prices are Near Mint market prices, checked on the 1st and 15th of each month. Site version 16.</footer>
   </div>
 </main>
 
@@ -384,6 +386,8 @@
       gain: function (a, b) { return (b.change || 0) - (a.change || 0); },
       drop: function (a, b) { return (a.change || 0) - (b.change || 0); },
       name: function (a, b) { return a.name.localeCompare(b.name); },
+      newest: function (a, b) { return ((parseInt(b.year, 10) || 0) - (parseInt(a.year, 10) || 0)) || a.name.localeCompare(b.name); },
+      oldest: function (a, b) { return ((parseInt(a.year, 10) || 9999) - (parseInt(b.year, 10) || 9999)) || a.name.localeCompare(b.name); },
       set: function (a, b) {
         var sa = (a.set || '').replace(/^the\s+/i, ''), sb = (b.set || '').replace(/^the\s+/i, '');
         return sa.localeCompare(sb, undefined, { numeric: true, sensitivity: 'base' }) || String(a.number).localeCompare(String(b.number), undefined, { numeric: true }) || a.name.localeCompare(b.name);
@@ -516,10 +520,10 @@
         var spdd = el('dd'); spdd.append(spBtn); dl.append(el('dt', null, 'Sport'), spdd);
       }
       if (c.team) add('Team', c.team);
-      if (c.year) add('Year', c.year);
       var extras = [c.rookie ? 'Rookie card (RC)' : '', c.auto ? 'Autographed' : '', c.numbered ? 'Numbered ' + c.numbered : ''].filter(Boolean);
       if (extras.length) add('Special', extras.join(' · '));
     }
+    if (c.year) add('Year', c.year);
     if (c.energy) {
       var eBtn = el('button', 'setlink', energyLabel(c.energy)); eBtn.type = 'button';
       eBtn.setAttribute('aria-label', 'Show all ' + c.energy + ' cards');
