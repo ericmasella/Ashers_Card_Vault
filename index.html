@@ -70,6 +70,12 @@
   .search { flex: 1 1 200px; min-width: 0; font: inherit; font-size: 16px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); }
   .sort { font: inherit; font-size: 15px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); }
   .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .more-panel { display: flex; flex-direction: column; gap: 12px; padding: 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); }
+  .more-row { display: flex; flex-direction: column; gap: 6px; }
+  .more-label { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+  .more-opts { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .more-opts select { font: inherit; font-size: 15px; padding: 7px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+  .more-clear { align-self: flex-start; font: inherit; font-size: 14px; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); cursor: pointer; }
   .chip { font: inherit; font-size: 13px; padding: 7px 13px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); cursor: pointer; }
   .chip.on { background: var(--chip-on); color: var(--chip-on-ink); border-color: var(--chip-on); }
   .setbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px 8px 14px; font-size: 14px; }
@@ -231,6 +237,13 @@
       <button class="chip" type="button" data-f="up" aria-pressed="false">Going up</button>
       <button class="chip" type="button" data-f="down" aria-pressed="false">Going down</button>
       <button class="chip" type="button" data-f="foreign" aria-pressed="false">Other languages</button>
+      <button class="chip more" type="button" id="more-btn" aria-expanded="false" aria-controls="more">⚙️ More filters</button>
+    </div>
+    <div class="more-panel" id="more" hidden>
+      <div class="more-row"><span class="more-label">Price</span><div class="more-opts" id="f-price"></div></div>
+      <div class="more-row"><span class="more-label">Year</span><div class="more-opts"><select id="f-yfrom" aria-label="From year"></select><span>to</span><select id="f-yto" aria-label="To year"></select></div></div>
+      <div class="more-row" id="f-sport-row" hidden><span class="more-label">Sport</span><div class="more-opts" id="f-sport"></div></div>
+      <button type="button" class="more-clear" id="f-clear">Clear these filters</button>
     </div>
     <div class="echips" id="echips" role="group" aria-label="Energy type" hidden></div>
     <div class="setbar" id="pickbar" hidden><span id="pickbar-text"></span><button type="button" id="pickbar-clear">Clear filter</button></div>
@@ -268,7 +281,7 @@
       </article>
     </div>
    </section>
-    <footer>Prices are Near Mint market prices, checked on the 1st and 15th of each month. Site version 16.</footer>
+    <footer>Prices are Near Mint market prices, checked on the 1st and 15th of each month. Site version 17.</footer>
   </div>
 </main>
 
@@ -292,7 +305,7 @@
 <script>
 (function () {
   var SHEET = '1byMsFsNUrkBGQwuXfRSl6G1jSsZx4cwTaWSBVsp0N3E';
-  var state = { q: '', sort: 'binder', filter: 'all', open: null, set: null, energy: null, artist: null, cat: 'all', sport: null };
+  var state = { q: '', sort: 'binder', filter: 'all', open: null, set: null, energy: null, artist: null, cat: 'all', sport: null, price: 0, yFrom: '', yTo: '' };
   var cards = null, history = [], failed = false;
 
   var money = function (v) { return '$' + Math.abs(v || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
@@ -314,6 +327,9 @@
   function sportLabel(n) { for (var i = 0; i < SPORTS.length; i++) if (SPORTS[i][0] === n) return SPORTS[i][1] + ' ' + n; return '🏆 ' + n; }
   function yes(cell) { return /^(y|yes|true|x|rc|auto|✓)/i.test(txt(cell).trim()); }
   function pool() { return !cards ? [] : state.cat === 'all' ? cards : cards.filter(function (c) { return c.cat === state.cat; }); }
+
+  // Price ranges for the More filters panel: [label, at least, less than].
+  var PRICES = [['Any price', 0, null], ['Under $5', 0, 5], ['$5 to $20', 5, 20], ['$20 to $50', 20, 50], ['$50 to $100', 50, 100], ['$100 and up', 100, null]];
 
   // Energy types, in the order the buttons show them.
   var ENERGIES = [['Grass','🌿'],['Fire','🔥'],['Water','💧'],['Lightning','⚡'],['Psychic','🔮'],['Fighting','👊'],['Darkness','🌑'],['Metal','⚙️'],['Dragon','🐉'],['Colorless','⭐'],['Trainer','🎒']];
@@ -373,6 +389,10 @@
       if (state.filter === 'foreign' && !c.basis) return false;
       if (state.cat !== 'all' && c.cat !== state.cat) return false;
       if (state.sport && c.sport !== state.sport) return false;
+      if (state.price) { var pr = PRICES[state.price], v = c.current || 0; if (v < pr[1] || (pr[2] != null && v >= pr[2])) return false; }
+      var yr = parseInt(c.year, 10);
+      if (state.yFrom && !(yr >= +state.yFrom)) return false;
+      if (state.yTo && !(yr <= +state.yTo)) return false;
       if (state.set && c.set !== state.set) return false;
       if (state.energy && c.energy !== state.energy) return false;
       if (state.artist && c.artist !== state.artist) return false;
@@ -434,6 +454,7 @@
     var sb = document.getElementById('setbar'); sb.hidden = !state.set;
     if (state.set) document.getElementById('setbar-name').textContent = state.set;
     renderEnergyRow();
+    renderMore();
     var pb = document.getElementById('pickbar'), pt = document.getElementById('pickbar-text');
     pb.hidden = !(state.energy || state.artist);
     pt.replaceChildren();
@@ -606,10 +627,10 @@
     if (e.key === 'Enter') { e.preventDefault(); onSearch(); searchBox.blur(); document.getElementById('count').scrollIntoView({ block: 'start', behavior: 'smooth' }); }
   });
   document.getElementById('sort').addEventListener('change', function (e) { state.sort = e.target.value; render(); });
-  document.querySelectorAll('.chip').forEach(function (btn) {
+  document.querySelectorAll('.chip[data-f]').forEach(function (btn) {
     btn.addEventListener('click', function () {
       state.filter = btn.dataset.f; state.open = null; if (btn.dataset.f === 'all') state.set = null;
-      document.querySelectorAll('.chip').forEach(function (b) { b.classList.toggle('on', b === btn); b.setAttribute('aria-pressed', String(b === btn)); });
+      document.querySelectorAll('.chip[data-f]').forEach(function (b) { b.classList.toggle('on', b === btn); b.setAttribute('aria-pressed', String(b === btn)); });
       render();
     });
   });
@@ -886,7 +907,7 @@
     state.set = name; state.sort = 'set'; state.open = null; state.q = ''; state.filter = 'all'; state.energy = null; state.artist = null;
     document.getElementById('search').value = '';
     document.getElementById('sort').value = 'set';
-    document.querySelectorAll('.chip').forEach(function (b) { var on = b.dataset.f === 'all'; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
+    document.querySelectorAll('.chip[data-f]').forEach(function (b) { var on = b.dataset.f === 'all'; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
     if (location.hash === '#charts') location.hash = '#cards';
     render();
     document.getElementById('setbar').scrollIntoView({ block: 'start', behavior: 'smooth' });
@@ -955,6 +976,44 @@
   }
   try { var savedCat = localStorage.getItem('vaultCat'); if (savedCat === 'pokemon' || savedCat === 'sports') state.cat = savedCat; } catch (e) {}
 
+  // ---- More filters: price range, years and sport ----
+  function moreCount() { return (state.price ? 1 : 0) + (state.yFrom || state.yTo ? 1 : 0) + (state.sport && state.cat !== 'sports' ? 1 : 0); }
+  function renderMore() {
+    var n = moreCount(), btn = document.getElementById('more-btn');
+    btn.textContent = '⚙️ More filters' + (n ? ' (' + n + ')' : '');
+    btn.classList.toggle('on', n > 0);
+    var box = document.getElementById('more'); if (box.hidden) return;
+    var pbox = document.getElementById('f-price'); pbox.replaceChildren();
+    PRICES.forEach(function (p, i) {
+      var b = el('button', 'echip' + (state.price === i ? ' on' : ''), p[0]); b.type = 'button'; b.setAttribute('aria-pressed', String(state.price === i));
+      b.onclick = function () { state.price = i; state.open = null; render(); };
+      pbox.append(b);
+    });
+    var years = {}; pool().forEach(function (c) { var y = parseInt(c.year, 10); if (y) years[y] = 1; });
+    var ys = Object.keys(years).map(Number).sort(function (a, b) { return a - b; });
+    [['f-yfrom', 'yFrom', 'Any year'], ['f-yto', 'yTo', 'Any year']].forEach(function (d) {
+      var sel = document.getElementById(d[0]); sel.replaceChildren();
+      var o0 = el('option', null, d[2]); o0.value = ''; sel.append(o0);
+      ys.forEach(function (y) { var o = el('option', null, String(y)); o.value = String(y); sel.append(o); });
+      sel.value = state[d[1]];
+      sel.onchange = function () { state[d[1]] = sel.value; if (state.yFrom && state.yTo && +state.yFrom > +state.yTo) { var t = state.yFrom; state.yFrom = state.yTo; state.yTo = t; } state.open = null; render(); };
+    });
+    var sports = {}; cards.forEach(function (c) { if (c.cat === 'sports' && c.sport) sports[c.sport] = 1; });
+    var sn = Object.keys(sports), row = document.getElementById('f-sport-row');
+    row.hidden = !sn.length || state.cat === 'pokemon';
+    var sbox = document.getElementById('f-sport'); sbox.replaceChildren();
+    [null].concat(sn).forEach(function (name) {
+      var b = el('button', 'echip' + (state.sport === name ? ' on' : ''), name ? sportLabel(name) : 'Any sport'); b.type = 'button'; b.setAttribute('aria-pressed', String(state.sport === name));
+      b.onclick = function () { state.sport = name; if (name && state.cat === 'pokemon') state.cat = 'all'; state.open = null; render(); };
+      sbox.append(b);
+    });
+  }
+  document.getElementById('more-btn').addEventListener('click', function () {
+    var box = document.getElementById('more'); box.hidden = !box.hidden;
+    this.setAttribute('aria-expanded', String(!box.hidden)); renderMore();
+  });
+  document.getElementById('f-clear').addEventListener('click', function () { state.price = 0; state.yFrom = ''; state.yTo = ''; state.sport = null; state.open = null; render(); });
+
   // Tapping Energy or Artist in a card's pop-up closes it and shows only the matching cards.
   function showPick(kind, value) {
     closeDetail();
@@ -963,7 +1022,7 @@
     if (state.sort === 'set') state.sort = 'binder';
     document.getElementById('search').value = '';
     document.getElementById('sort').value = state.sort;
-    document.querySelectorAll('.chip').forEach(function (b) { var on = b.dataset.f === 'all'; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
+    document.querySelectorAll('.chip[data-f]').forEach(function (b) { var on = b.dataset.f === 'all'; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
     if (location.hash === '#charts') location.hash = '#cards';
     render();
     document.getElementById(kind === 'energy' ? 'echips' : 'pickbar').scrollIntoView({ block: 'start', behavior: 'smooth' });
